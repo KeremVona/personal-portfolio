@@ -1,6 +1,5 @@
 import { type RefObject, useLayoutEffect } from 'react'
-import { NAV_HEIGHT } from '../../components/navState'
-import { placeCloud, placeCloudNarrow } from './cloudLogic'
+import { TOP_CLEARANCE, placeCloud, placeCloudNarrow } from './cloudLogic'
 
 /** The hero's narrow (portrait) layout: keep in step with `narrow` in index.css. */
 export const NARROW_QUERY = '(max-aspect-ratio: 6/5)'
@@ -29,7 +28,7 @@ export function useCloudPlacement(
         ? placeCloudNarrow(size, { copyBottom: c.bottom - h.top })
         : placeCloud(size, {
             copyRight: c.right - h.left,
-            navBottom: NAV_HEIGHT,
+            navBottom: TOP_CLEARANCE,
           })
       cloudEl.style.left = `${rect.left}px`
       cloudEl.style.top = `${rect.top}px`

@@ -74,9 +74,8 @@
     outline-offset: 3px;
   }
 
-  /* Sky blue disappears on the hero's deep sky and the nav over it. */
-  #top :focus-visible,
-  header[data-on-sky] :focus-visible {
+  /* Sky blue disappears on the hero's deep sky. */
+  #top :focus-visible {
     outline-color: var(--color-cream);
   }
 
@@ -733,7 +732,7 @@ html[data-theme='night'].at-footer {
 }
 
 /* On wide screens the rail is the scrollbar, so the browser's own one goes. */
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   html {
     scrollbar-width: none;
     scrollbar-gutter: auto;

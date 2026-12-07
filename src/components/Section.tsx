@@ -29,7 +29,7 @@ export function Section({
       ref={ref}
       id={id}
       aria-labelledby={`${id}-title`}
-      className={`scroll-mt-24 py-16 sm:py-24 ${className}`}
+      className={`py-16 sm:py-24 ${className}`}
     >
       {decoration}
       {/* Positioned when there's decoration, so the content paints above it. */}

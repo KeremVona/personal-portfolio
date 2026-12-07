@@ -118,3 +118,47 @@ export function letterScatter(label: string, seed = 7) {
     turn: (rand() - 0.5) * 28,
   }))
 }
+
+/** A section's box on screen (px). */
+export interface SectionBox {
+  id: string
+  top: number
+  bottom: number
+}
+
+/** Is the page behind screen height `at` light (a light section, by day)? */
+export function isLightAt(
+  boxes: readonly SectionBox[],
+  at: number,
+  night: boolean,
+  light: ReadonlySet<string>,
+) {
+  if (night) return false
+  const box = boxes.find((b) => b.top <= at && b.bottom > at)
+  return !!box && light.has(box.id)
+}
+
+const THREAD_INK = 'rgb(21 38 74 / 0.3)'
+const THREAD_CREAM = 'rgb(251 247 238 / 0.42)'
+
+/**
+ * The thread's gradient stops: each stretch takes ink over a light section and cream
+ * over the deep sky. The thread starts `inset` px down the screen and is `span` long.
+ */
+export function threadStops(
+  boxes: readonly SectionBox[],
+  night: boolean,
+  light: ReadonlySet<string>,
+  inset: number,
+  span: number,
+): string[] {
+  const at = (y: number) => Math.min(1, Math.max(0, (y - inset) / span))
+  const pct = (f: number) => `${+(f * 100).toFixed(2)}%`
+  return boxes.flatMap((box) => {
+    const from = at(box.top)
+    const to = at(box.bottom)
+    if (to <= from) return []
+    const colour = !night && light.has(box.id) ? THREAD_INK : THREAD_CREAM
+    return [`${colour} ${pct(from)}`, `${colour} ${pct(to)}`]
+  })
+}

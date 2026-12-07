@@ -169,3 +169,9 @@ export function isAtRest(state: Spring, target: Offset): boolean {
     Math.hypot(state.vx, state.vy, state.vtilt) < 0.5
   )
 }
+
+/**
+ * The room kept clear at the top of the hero: what the old top nav took. Kept when the
+ * nav became the side rail, so the cloud stays where Kerem agreed (2026-11-24).
+ */
+export const TOP_CLEARANCE = 64

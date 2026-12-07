@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-27_
+_Last updated: 2026-12-07_
 
 ## Done
 
@@ -13,11 +13,19 @@ _Last updated: 2026-11-27_
 | Experience | `specs/2026-11-21-experience-design.md` | `plans/2026-11-21-experience.md` | Notes below |
 | Sky redesign | `specs/2026-11-24-sky-redesign-design.md` | `plans/2026-11-24-sky-redesign.md` | Footer palette everywhere, one sky, Projects windows, Experience timeline |
 | Night mode | `specs/2026-11-25-night-mode-design.md` | `plans/2026-11-25-night-mode.md` | Night art for hero and footer, option C in between, TV glow; follows the device, sun/moon button |
+| Side rail (replaces the top nav) | `specs/2026-12-07-side-rail-design.md` | `plans/2026-12-07-side-rail.md` | Notes below |
 | Footer (Contact) | `specs/2026-11-21-footer-design.md`, look replaced by `specs/2026-11-22-footer-sky-design.md` | `plans/2026-11-21-footer.md`, `plans/2026-11-22-footer-sky.md` | Notes below |
+
+**Side rail notes (2026-12-07):**
+- Kerem liked a side rail on another site. A first copy of its ruler-and-percentage look felt "techy", so it became a soft thread with a dot per section and a dandelion seed drifting down it, with the section names beside it in sentence case (the current one big, the next one's letters floating in).
+- From 1280px wide; below that, a section pill at the bottom opens the sections, the sun/moon button and the résumé. At 1024–1279px the names sat on the About text, so those widths get the pill.
+- The browser's scrollbar is hidden from 1280px (the rail does its job).
+- The old top nav and its hide-on-scroll are gone. The hero keeps its 64px top clearance (`TOP_CLEARANCE` in `hero/cloudLogic.ts`), so the cloud didn't move.
+- Known trade-off: at 1280–1440px the big name can touch the right edge of the widest content; a soft glow keeps it readable.
 
 **Hero and nav notes:**
 - **Since 2026-11-24 (`specs/2026-11-24-sky-hero-design.md`):** Kerem's computer on a floating cloud (`reference/647386481.png`). `npm run art:hero` cuts the cloud out into its own layer, refills the sky behind it and deepens the sky so the cream copy passes AA (26 sizes measured). The cloud sits about 64% across, clear of the copy (under it on narrow screens), and shies away from a nearby mouse. Before this: a watercolour meadow still (`specs/2026-11-22-hero-still-design.md`).
-- A fixed nav that hides and shows, with a phone menu.
+- A fixed nav that hides and shows, with a phone menu (replaced by the side rail, 2026-12-07).
 - An Open Graph image.
 
 **About notes:**
@@ -98,10 +106,7 @@ All five sections are built. What's left:
 
 ## Known small issues (deferred from reviews)
 
-**Hero and nav:**
-- A mouse click on a nav link counts as "focus inside", so the nav stops auto-hiding until focus leaves. Fix: count only `:focus-visible`.
-- Pressing Escape in the phone menu while a link is focused drops focus to `body`. Fix: return focus to the menu button.
-- `useNavState`'s `lastY` starts at 0, so a deep link (`/#contact`) or restored scroll starts with the nav hidden. Fix: initialise it to `window.scrollY`.
+**Hero and nav:** the three nav items went with the nav (2026-12-07).
 
 **About:**
 - Content not yet revealed prints invisible. Fix: add `print:opacity-100 print:translate-y-0` to `Reveal`.

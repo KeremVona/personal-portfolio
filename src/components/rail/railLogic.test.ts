@@ -7,6 +7,9 @@ import {
   progress,
   sectionMarks,
   progressAt,
+  isLightAt,
+  threadStops,
+  type SectionBox,
 } from './railLogic'
 
 const TOPS = [0, 900, 2000, 3500, 5000]
@@ -89,5 +92,47 @@ describe('letterScatter', () => {
 describe('sectionMarks', () => {
   it('places each section by where scrolling reaches it', () => {
     expect(sectionMarks([0, 500, 1000, 4000], 2000)).toEqual([0, 0.25, 0.5, 1])
+  })
+})
+
+const LIGHT = new Set(['about', 'projects'])
+const BOXES: SectionBox[] = [
+  { id: 'top', top: -400, bottom: 300 },
+  { id: 'about', top: 300, bottom: 700 },
+  { id: 'experience', top: 760, bottom: 1400 },
+]
+
+describe('isLightAt', () => {
+  it('is light over a light section by day', () => {
+    expect(isLightAt(BOXES, 500, false, LIGHT)).toBe(true)
+  })
+
+  it('is dark over the deep sky, between sections and at night', () => {
+    expect(isLightAt(BOXES, 100, false, LIGHT)).toBe(false)
+    expect(isLightAt(BOXES, 730, false, LIGHT)).toBe(false)
+    expect(isLightAt(BOXES, 900, false, LIGHT)).toBe(false)
+    expect(isLightAt(BOXES, 500, true, LIGHT)).toBe(false)
+  })
+})
+
+describe('threadStops', () => {
+  const INK = 'rgb(21 38 74 / 0.3)'
+  const CREAM = 'rgb(251 247 238 / 0.42)'
+
+  it('tints each stretch of the thread by the section behind it', () => {
+    // The thread runs from 100 to 900: 800px.
+    expect(threadStops(BOXES, false, LIGHT, 100, 800)).toEqual([
+      `${CREAM} 0%`,
+      `${CREAM} 25%`,
+      `${INK} 25%`,
+      `${INK} 75%`,
+      `${CREAM} 82.5%`,
+      `${CREAM} 100%`,
+    ])
+  })
+
+  it('is all cream at night', () => {
+    const stops = threadStops(BOXES, true, LIGHT, 100, 800)
+    expect(stops.every((stop) => stop.startsWith(CREAM))).toBe(true)
   })
 })

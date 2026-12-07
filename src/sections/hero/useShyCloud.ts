@@ -6,8 +6,8 @@ import {
   type Spring,
   shyTarget,
   springStep,
+  TOP_CLEARANCE,
 } from './cloudLogic'
-import { NAV_HEIGHT } from '../../components/navState'
 
 /** Only with a hovering mouse, motion allowed, and the wide layout. */
 // 121/100, not 6/5: both ends are inclusive, and at exactly 6:5 the hero is narrow.
@@ -73,7 +73,7 @@ export function useShyCloud(
         {
           left: Math.max(0, left - copyRight - PUSHED_COPY_GAP),
           right: Math.max(0, h.width - left - width),
-          up: Math.max(0, top - NAV_HEIGHT),
+          up: Math.max(0, top - TOP_CLEARANCE),
           down: Math.max(0, h.height - top - height),
         },
       )

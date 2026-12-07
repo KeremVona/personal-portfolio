@@ -9,8 +9,11 @@ import {
   letterScatter,
   markerY,
   progress,
+  isLightAt,
   progressAt,
   sectionMarks,
+  threadStops,
+  type SectionBox,
 } from './railLogic'
 import { Seed } from './Seed'
 
@@ -24,6 +27,11 @@ const INSET = 136
 const THREAD_X = 30
 /** The probe line, as a share of the screen height. */
 const PROBE = 0.45
+/** Marks a rail part as over a light or a dark background (styled in index.css). */
+const setTone = (el: HTMLElement | null, light: boolean) => {
+  const next = light ? 'light' : 'dark'
+  if (el && el.dataset.tone !== next) el.dataset.tone = next
+}
 const reducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -47,7 +55,16 @@ export function SideRail() {
   const hoverLabelRef = useRef<HTMLSpanElement>(null)
   const labelsRef = useRef<(HTMLAnchorElement | null)[]>([])
   const phoneRef = useRef<HTMLDivElement>(null)
-  const state = useRef({ p: 0, marker: 0, length: 1, max: 1, tops: [0] })
+  const pillRef = useRef<HTMLButtonElement>(null)
+  const state = useRef({
+    p: 0,
+    marker: 0,
+    length: 1,
+    max: 1,
+    tops: [0],
+    boxes: [] as SectionBox[],
+    night: false,
+  })
 
   useEffect(() => {
     let frame = 0
@@ -60,24 +77,26 @@ export function SideRail() {
       const doc = document.documentElement
       const max = Math.max(1, doc.scrollHeight - vh)
       const y = window.scrollY
-      const rects = RAIL.map((s) =>
-        document.getElementById(s.id)?.getBoundingClientRect(),
-      )
-      const tops = rects.map((r) => (r ? r.top + y : 0))
+      // One box per rail entry, in order (an empty one if a section is missing).
+      const boxes: SectionBox[] = RAIL.map((s) => {
+        const r = document.getElementById(s.id)?.getBoundingClientRect()
+        return { id: s.id, top: r?.top ?? 0, bottom: r?.bottom ?? 0 }
+      })
+      const tops = boxes.map((b) => b.top + y)
       const p = progress(y, max)
       const marker = markerY(p, vh, INSET)
-      state.current = { p, marker, length: vh - 2 * INSET, max, tops }
       const night = doc.dataset.theme === 'night'
-      const lightAt = (at: number) => {
-        if (night) return false
-        const i = rects.findIndex((r) => r && r.top <= at && r.bottom > at)
-        return i >= 0 && LIGHT.has(RAIL[i].id)
+      state.current = {
+        p,
+        marker,
+        length: vh - 2 * INSET,
+        max,
+        tops,
+        boxes,
+        night,
       }
-      const tone = (el: HTMLElement | null, at: number) => {
-        if (!el) return
-        const next = lightAt(at) ? 'light' : 'dark'
-        if (el.dataset.tone !== next) el.dataset.tone = next
-      }
+      const tone = (el: HTMLElement | null, at: number) =>
+        setTone(el, isLightAt(boxes, at, night, LIGHT))
 
       const { index, t } = activeSection(tops, y + vh * PROBE)
       if (index !== lastIndex) {
@@ -86,37 +105,22 @@ export function SideRail() {
       }
 
       // The thread takes the colour of the sky behind each stretch of it.
-      const span = vh - 2 * INSET
-      const stops: string[] = []
-      rects.forEach((r, i) => {
-        if (!r) return
-        const from = Math.min(1, Math.max(0, (r.top - INSET) / span))
-        const to = Math.min(1, Math.max(0, (r.bottom - INSET) / span))
-        if (to <= from) return
-        const colour =
-          !night && LIGHT.has(RAIL[i].id)
-            ? 'rgb(21 38 74 / 0.3)'
-            : 'rgb(251 247 238 / 0.42)'
-        stops.push(`${colour} ${from * 100}%`, `${colour} ${to * 100}%`)
-      })
+      const { line, dots, seed } = threadRef.current
+      const stops = threadStops(boxes, night, LIGHT, INSET, vh - 2 * INSET)
+      if (line && stops.length)
+        line.style.background = `linear-gradient(${stops.join(', ')})`
       const marks = sectionMarks(tops, max)
-      {
-        const parts = threadRef.current
-        if (parts.line && stops.length)
-          parts.line.style.background = `linear-gradient(${stops.join(', ')})`
-        parts.dots.forEach((dot, k) => {
-          if (!dot) return
-          const at = markerY(marks[k], vh, INSET)
-          dot.style.transform = `translate3d(0, ${at}px, 0)`
-          dot.dataset.passed = k <= index ? 'true' : 'false'
-          tone(dot, at)
-        })
-        if (parts.seed) {
-          parts.seed.style.transform = `translate3d(0, ${marker}px, 0)`
-          tone(parts.seed, marker)
-        }
+      dots.forEach((dot, k) => {
+        if (!dot) return
+        const at = markerY(marks[k], vh, INSET)
+        dot.style.transform = `translate3d(0, ${at}px, 0)`
+        dot.dataset.passed = k <= index ? 'true' : 'false'
+        tone(dot, at)
+      })
+      if (seed) {
+        seed.style.transform = `translate3d(0, ${marker}px, 0)`
+        tone(seed, marker)
       }
-      tone(hoverRef.current, marker)
 
       // The labels.
       const big = Math.min(32, Math.max(24, window.innerWidth / 50))
@@ -173,7 +177,9 @@ export function SideRail() {
   useEffect(() => {
     if (!menuOpen) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      pillRef.current?.focus()
     }
     const onPointer = (event: PointerEvent) => {
       if (!phoneRef.current?.contains(event.target as Node)) setMenuOpen(false)
@@ -201,6 +207,10 @@ export function SideRail() {
     )
     hover.style.transform = `translate3d(0, ${clientY}px, 0)`
     hover.hidden = false
+    setTone(
+      hover,
+      isLightAt(state.current.boxes, clientY, state.current.night, LIGHT),
+    )
     if (hoverLabelRef.current)
       hoverLabelRef.current.textContent = RAIL[index].label
   }
@@ -244,7 +254,7 @@ export function SideRail() {
       {/* Wide screens: the thread, with room either side to hover and click. */}
       <div
         aria-hidden="true"
-        className="fixed inset-y-0 right-0 z-40 hidden cursor-pointer touch-none lg:block"
+        className="fixed inset-y-0 right-0 z-40 hidden cursor-pointer touch-none xl:block print:hidden"
         style={{ width: THREAD_X * 2 }}
         onPointerMove={(event) => {
           show(event.clientY)
@@ -277,13 +287,13 @@ export function SideRail() {
       {/* Wide screens: the section names, and the theme and résumé buttons. */}
       <nav
         aria-label="Sections"
-        className="pointer-events-none fixed inset-0 z-40 hidden lg:block"
+        className="pointer-events-none fixed inset-0 z-40 hidden xl:block print:hidden"
       >
         <div
           className="pointer-events-auto absolute top-5 flex flex-col items-center gap-2"
           style={{ right: THREAD_X - 18 }}
         >
-          <ThemeToggle onSky={false} />
+          <ThemeToggle />
           <a
             href={LINKS.resume.href}
             download="Kerem-Can-Bas-Resume.pdf"
@@ -326,7 +336,7 @@ export function SideRail() {
       {/* Phones and tablets: a section pill that opens the list. */}
       <div
         ref={phoneRef}
-        className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 lg:hidden"
+        className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 xl:hidden print:hidden"
       >
         <div
           id="rail-menu"
@@ -348,7 +358,7 @@ export function SideRail() {
             ))}
           </ul>
           <div className="mt-1 flex items-center justify-between border-t border-ink/10 px-2 pt-2 night:border-cream/15">
-            <ThemeToggle onSky={false} />
+            <ThemeToggle />
             <a
               href={LINKS.resume.href}
               download="Kerem-Can-Bas-Resume.pdf"
@@ -360,6 +370,7 @@ export function SideRail() {
           </div>
         </div>
         <button
+          ref={pillRef}
           type="button"
           aria-expanded={menuOpen}
           aria-controls="rail-menu"
