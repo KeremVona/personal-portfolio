@@ -108,6 +108,13 @@ All five sections are built. What's left:
 
 **Hero and nav:** the three nav items went with the nav (2026-12-07).
 
+**Side rail:**
+- On windows under about 400px tall the label stacks collide, and under 272px the thread's length goes to zero or below (hover and click maths break). Rare on a 1280px-wide screen.
+- A section missing from the page gets a top of 0 instead of being skipped.
+- The print stylesheet still hides a `header` that no longer exists (index.css, near line 87), and `Footer.tsx` keeps a `scroll-mt-0!` that only fought the old nav's offset.
+- On phones the pill can cover the footer's last line at the very bottom of the page.
+- The theme button on the hero now uses the pale style everywhere (the old nav had a sky variant).
+
 **About:**
 - Content not yet revealed prints invisible. Fix: add `print:opacity-100 print:translate-y-0` to `Reveal`.
 - `useInitialHashScroll` smooth-scrolls on load, and overrides scroll restoration on reload/back. Fix: `behavior: 'instant'`, and skip for `reload`/`back_forward` navigations.

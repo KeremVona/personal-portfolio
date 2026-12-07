@@ -1,5 +1,5 @@
 import { ChevronUp, Download } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LINKS } from '../../content/links'
 import { SECTIONS } from '../../content/sections'
 import { ThemeToggle } from '../ThemeToggle'
@@ -25,6 +25,8 @@ const LIGHT = new Set(['about', 'projects'])
 const INSET = 136
 /** The thread's distance from the right edge, desktop. */
 const THREAD_X = 30
+/** The width of the hover and click strip, centred on the thread. */
+const STRIP = 36
 /** The probe line, as a share of the screen height. */
 const PROBE = 0.45
 /** Marks a rail part as over a light or a dark background (styled in index.css). */
@@ -66,10 +68,20 @@ export function SideRail() {
     night: false,
   })
 
-  useEffect(() => {
+  // A layout effect, so the rail is in place before the first paint.
+  useLayoutEffect(() => {
     let frame = 0
     let lastIndex = -1
+    let lastGradient = ''
+    let lastBig = 0
     const scatters = RAIL.map((s) => letterScatter(s.label))
+    const letters = labelsRef.current.map((label) =>
+      label ? [...label.querySelectorAll<HTMLElement>('[data-letter]')] : [],
+    )
+    /** Whether each label's letters were scattered last frame. */
+    const scattered = RAIL.map(() => false)
+    const wideQuery = window.matchMedia('(min-width: 80rem)')
+    const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     const update = () => {
       frame = 0
@@ -95,20 +107,28 @@ export function SideRail() {
         boxes,
         night,
       }
-      const tone = (el: HTMLElement | null, at: number) =>
-        setTone(el, isLightAt(boxes, at, night, LIGHT))
 
       const { index, t } = activeSection(tops, y + vh * PROBE)
       if (index !== lastIndex) {
         lastIndex = index
         setCurrent(index)
       }
+      // Below 1280px the rail is hidden: the pill only needs the current section.
+      if (!wideQuery.matches) return
+
+      const tone = (el: HTMLElement | null, at: number) =>
+        setTone(el, isLightAt(boxes, at, night, LIGHT))
 
       // The thread takes the colour of the sky behind each stretch of it.
       const { line, dots, seed } = threadRef.current
       const stops = threadStops(boxes, night, LIGHT, INSET, vh - 2 * INSET)
-      if (line && stops.length)
-        line.style.background = `linear-gradient(${stops.join(', ')})`
+      const gradient = stops.length
+        ? `linear-gradient(${stops.join(', ')})`
+        : ''
+      if (line && gradient !== lastGradient) {
+        lastGradient = gradient
+        line.style.background = gradient
+      }
       const marks = sectionMarks(tops, max)
       dots.forEach((dot, k) => {
         if (!dot) return
@@ -131,32 +151,36 @@ export function SideRail() {
         big: big * 1.15,
         scaleSmall: 15 / big,
       })
-      const calm = reducedMotion()
+      const calm = calmQuery.matches
+      const resized = big !== lastBig
+      lastBig = big
       labelsRef.current.forEach((label, k) => {
         if (!label) return
         const place = places[k]
-        label.style.fontSize = `${big}px`
+        if (resized) label.style.fontSize = `${big}px`
         label.style.transform = `translate3d(0, ${place.y}px, 0) scale(${place.scale})`
         tone(label, place.y + (big * place.scale) / 2)
         const scatter = calm ? 0 : place.scatter
-        label
-          .querySelectorAll<HTMLElement>('[data-letter]')
-          .forEach((letter, j) => {
-            const s = scatters[k][j]
-            letter.style.transform = scatter
-              ? `translate(${s.x * scatter}px, ${s.y * scatter}px) rotate(${s.turn * scatter}deg)`
-              : ''
-            letter.style.opacity = scatter ? `${1 - 0.6 * scatter}` : ''
-          })
+        // Letters at rest need no writes until they scatter again.
+        if (!scatter && !scattered[k]) return
+        scattered[k] = scatter > 0
+        letters[k].forEach((letter, j) => {
+          const s = scatters[k][j]
+          letter.style.transform = scatter
+            ? `translate(${s.x * scatter}px, ${s.y * scatter}px) rotate(${s.turn * scatter}deg)`
+            : ''
+          letter.style.opacity = scatter ? `${1 - 0.6 * scatter}` : ''
+        })
       })
-      if (phoneRef.current) tone(phoneRef.current, vh - 40)
     }
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update)
     }
-    schedule()
+    update()
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
+    wideQuery.addEventListener('change', schedule)
+    calmQuery.addEventListener('change', schedule)
     const resizer = new ResizeObserver(schedule)
     resizer.observe(document.body)
     const themeWatch = new MutationObserver(schedule)
@@ -168,6 +192,8 @@ export function SideRail() {
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
+      wideQuery.removeEventListener('change', schedule)
+      calmQuery.removeEventListener('change', schedule)
       resizer.disconnect()
       themeWatch.disconnect()
     }
@@ -251,11 +277,11 @@ export function SideRail() {
 
   return (
     <>
-      {/* Wide screens: the thread, with room either side to hover and click. */}
+      {/* Wide screens: the thread, with a narrow strip around it to hover and click. */}
       <div
         aria-hidden="true"
-        className="fixed inset-y-0 right-0 z-40 hidden cursor-pointer touch-none xl:block print:hidden"
-        style={{ width: THREAD_X * 2 }}
+        className="fixed inset-y-0 z-40 hidden cursor-pointer touch-none xl:block print:hidden"
+        style={{ right: THREAD_X - STRIP / 2, width: STRIP }}
         onPointerMove={(event) => {
           show(event.clientY)
           if (event.buttons === 1) jump(event.clientY, false)
@@ -268,7 +294,7 @@ export function SideRail() {
           jump(event.clientY, true)
         }}
       >
-        <div className="absolute inset-y-0" style={{ right: THREAD_X }}>
+        <div className="absolute inset-y-0" style={{ right: STRIP / 2 }}>
           {thread}
           <div
             ref={hoverRef}
@@ -333,11 +359,32 @@ export function SideRail() {
         </ul>
       </nav>
 
-      {/* Phones and tablets: a section pill that opens the list. */}
+      {/* Phones and tablets: a section pill that opens the list (after it in tab order). */}
       <div
         ref={phoneRef}
         className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 xl:hidden print:hidden"
+        onBlur={(event) => {
+          // Tabbing away closes the card; focus moving within it does not.
+          const next = event.relatedTarget as Node | null
+          if (next && !event.currentTarget.contains(next)) setMenuOpen(false)
+        }}
       >
+        <button
+          ref={pillRef}
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="rail-menu"
+          onClick={() => setMenuOpen((open) => !open)}
+          className="flex cursor-pointer items-center gap-1.5 rounded-full bg-cream/92 py-1.5 pr-4 pl-2.5 font-display text-[0.95rem] font-semibold text-ink shadow-[0_2px_12px_rgb(21_38_74/0.18)] backdrop-blur-sm night:bg-night-card/92 night:text-cream"
+        >
+          <Seed className="h-6 w-5" />
+          <span className="sr-only">Sections, now at </span>
+          {RAIL[current].label}
+          <ChevronUp
+            aria-hidden="true"
+            className={`size-4 opacity-60 transition-transform ${menuOpen ? '' : 'rotate-180'}`}
+          />
+        </button>
         <div
           id="rail-menu"
           hidden={!menuOpen}
@@ -369,22 +416,6 @@ export function SideRail() {
             </a>
           </div>
         </div>
-        <button
-          ref={pillRef}
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls="rail-menu"
-          onClick={() => setMenuOpen((open) => !open)}
-          className="flex cursor-pointer items-center gap-1.5 rounded-full bg-cream/92 py-1.5 pr-4 pl-2.5 font-display text-[0.95rem] font-semibold text-ink shadow-[0_2px_12px_rgb(21_38_74/0.18)] backdrop-blur-sm night:bg-night-card/92 night:text-cream"
-        >
-          <Seed className="h-6 w-5" />
-          <span className="sr-only">Sections, now at </span>
-          {RAIL[current].label}
-          <ChevronUp
-            aria-hidden="true"
-            className={`size-4 opacity-60 transition-transform ${menuOpen ? '' : 'rotate-180'}`}
-          />
-        </button>
       </div>
     </>
   )
