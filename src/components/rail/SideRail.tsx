@@ -10,48 +10,49 @@ import {
   markerY,
   progress,
   progressAt,
+  sectionMarks,
 } from './railLogic'
+import { Seed } from './Seed'
 
 /** Home first, then the page's sections, in page order. */
 const RAIL = [{ id: 'top', label: 'Home' }, ...SECTIONS]
 /** Sections with a light background by day; the rest are deep sky. */
 const LIGHT = new Set(['about', 'projects'])
-const TICKS = 101
-const RAIL_W = 64
-const INSET = 72
+/** Where the thread runs, from the top and bottom of the screen. */
+const INSET = 136
+/** The thread's distance from the right edge, desktop. */
+const THREAD_X = 30
 /** The probe line, as a share of the screen height. */
 const PROBE = 0.45
 const reducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+interface ThreadParts {
+  line: HTMLElement | null
+  seed: HTMLElement | null
+  dots: (HTMLElement | null)[]
+}
+
 /**
- * The page's navigation: a ruler on the right that moves with the page, a "you are
- * here" line with the progress, and the section names stacked beside it (the current
- * one big). Phones get a thin ruler and a section pill instead.
+ * The page's navigation, as the way down from the cloud to the hilltop: a soft thread
+ * on the right with a dot per section, a dandelion seed drifting down it as you
+ * scroll, and the section names beside it (the current one big). Phones get
+ * a section pill with the seed. Replaces the top nav.
  */
 export function SideRail() {
   const [current, setCurrent] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
-  const rulerRef = useRef<HTMLDivElement>(null)
-  const ticksRef = useRef<HTMLDivElement>(null)
-  const markerRef = useRef<HTMLDivElement>(null)
-  const readoutRef = useRef<HTMLSpanElement>(null)
+  const threadRef = useRef<ThreadParts>({ line: null, seed: null, dots: [] })
   const hoverRef = useRef<HTMLDivElement>(null)
   const hoverLabelRef = useRef<HTMLSpanElement>(null)
   const labelsRef = useRef<(HTMLAnchorElement | null)[]>([])
   const phoneRef = useRef<HTMLDivElement>(null)
-  const phoneRulerRef = useRef<HTMLDivElement>(null)
-  const phoneMarkerRef = useRef<HTMLSpanElement>(null)
   const state = useRef({ p: 0, marker: 0, length: 1, max: 1, tops: [0] })
 
   useEffect(() => {
     let frame = 0
     let lastIndex = -1
     const scatters = RAIL.map((s) => letterScatter(s.label))
-    const sections = () =>
-      RAIL.map((s) => document.getElementById(s.id)).filter(
-        (el): el is HTMLElement => !!el,
-      )
 
     const update = () => {
       frame = 0
@@ -59,21 +60,21 @@ export function SideRail() {
       const doc = document.documentElement
       const max = Math.max(1, doc.scrollHeight - vh)
       const y = window.scrollY
-      const els = sections()
-      const rects = els.map((el) => el.getBoundingClientRect())
-      const tops = rects.map((r) => r.top + y)
+      const rects = RAIL.map((s) =>
+        document.getElementById(s.id)?.getBoundingClientRect(),
+      )
+      const tops = rects.map((r) => (r ? r.top + y : 0))
       const p = progress(y, max)
       const marker = markerY(p, vh, INSET)
-      const length = doc.scrollHeight
-      state.current = { p, marker, length, max, tops }
+      state.current = { p, marker, length: vh - 2 * INSET, max, tops }
       const night = doc.dataset.theme === 'night'
-      // Is the page behind screen height `at` light?
       const lightAt = (at: number) => {
         if (night) return false
-        const i = rects.findIndex((r) => r.top <= at && r.bottom > at)
+        const i = rects.findIndex((r) => r && r.top <= at && r.bottom > at)
         return i >= 0 && LIGHT.has(RAIL[i].id)
       }
-      const tone = (el: HTMLElement, at: number) => {
+      const tone = (el: HTMLElement | null, at: number) => {
+        if (!el) return
         const next = lightAt(at) ? 'light' : 'dark'
         if (el.dataset.tone !== next) el.dataset.tone = next
       }
@@ -84,38 +85,47 @@ export function SideRail() {
         setCurrent(index)
       }
 
-      // The ruler: ticks move with the page; the marker travels down the rail.
-      const ticks = ticksRef.current
-      if (ticks) {
-        ticks.style.height = `${length}px`
-        ticks.style.transform = `translate3d(0, ${marker - p * length}px, 0)`
-        ;[...ticks.children].forEach((tick, i) => {
-          const at = marker + (i / (TICKS - 1) - p) * length
-          tone(tick as HTMLElement, at)
+      // The thread takes the colour of the sky behind each stretch of it.
+      const span = vh - 2 * INSET
+      const stops: string[] = []
+      rects.forEach((r, i) => {
+        if (!r) return
+        const from = Math.min(1, Math.max(0, (r.top - INSET) / span))
+        const to = Math.min(1, Math.max(0, (r.bottom - INSET) / span))
+        if (to <= from) return
+        const colour =
+          !night && LIGHT.has(RAIL[i].id)
+            ? 'rgb(21 38 74 / 0.3)'
+            : 'rgb(251 247 238 / 0.42)'
+        stops.push(`${colour} ${from * 100}%`, `${colour} ${to * 100}%`)
+      })
+      const marks = sectionMarks(tops, max)
+      {
+        const parts = threadRef.current
+        if (parts.line && stops.length)
+          parts.line.style.background = `linear-gradient(${stops.join(', ')})`
+        parts.dots.forEach((dot, k) => {
+          if (!dot) return
+          const at = markerY(marks[k], vh, INSET)
+          dot.style.transform = `translate3d(0, ${at}px, 0)`
+          dot.dataset.passed = k <= index ? 'true' : 'false'
+          tone(dot, at)
         })
+        if (parts.seed) {
+          parts.seed.style.transform = `translate3d(0, ${marker}px, 0)`
+          tone(parts.seed, marker)
+        }
       }
-      if (markerRef.current) {
-        markerRef.current.style.transform = `translate3d(0, ${marker}px, 0)`
-        tone(markerRef.current, marker)
-      }
-      if (readoutRef.current)
-        readoutRef.current.textContent = `${Math.round(p * 100)}%`
-      if (rulerRef.current) tone(rulerRef.current, marker)
-      if (phoneRef.current) tone(phoneRef.current, vh - 40)
-      if (phoneMarkerRef.current)
-        phoneMarkerRef.current.style.transform = `translate3d(0, ${marker}px, 0)`
-      phoneRulerRef.current
-        ?.querySelectorAll<HTMLElement>('.rail-tick')
-        .forEach((tick, i) => tone(tick, markerY(i / 20, vh, INSET)))
+      tone(hoverRef.current, marker)
 
       // The labels.
-      const big = Math.min(34, Math.max(24, window.innerWidth / 48))
+      const big = Math.min(32, Math.max(24, window.innerWidth / 50))
       const places = labelLayout(RAIL.length, index, t, {
-        top: 150,
-        bottom: vh - 48,
-        small: 20,
-        big: big * 1.05,
-        scaleSmall: 13 / big,
+        top: 132,
+        bottom: vh - 56,
+        small: 22,
+        big: big * 1.15,
+        scaleSmall: 15 / big,
       })
       const calm = reducedMotion()
       labelsRef.current.forEach((label, k) => {
@@ -125,16 +135,17 @@ export function SideRail() {
         label.style.transform = `translate3d(0, ${place.y}px, 0) scale(${place.scale})`
         tone(label, place.y + (big * place.scale) / 2)
         const scatter = calm ? 0 : place.scatter
-        ;[...label.querySelectorAll<HTMLElement>('[data-letter]')].forEach(
-          (letter, j) => {
+        label
+          .querySelectorAll<HTMLElement>('[data-letter]')
+          .forEach((letter, j) => {
             const s = scatters[k][j]
             letter.style.transform = scatter
               ? `translate(${s.x * scatter}px, ${s.y * scatter}px) rotate(${s.turn * scatter}deg)`
               : ''
-            letter.style.opacity = scatter ? `${1 - 0.5 * scatter}` : ''
-          },
-        )
+            letter.style.opacity = scatter ? `${1 - 0.6 * scatter}` : ''
+          })
       })
+      if (phoneRef.current) tone(phoneRef.current, vh - 40)
     }
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -175,7 +186,7 @@ export function SideRail() {
     }
   }, [menuOpen])
 
-  // Hover shows where a click would land; click jumps, drag scrubs.
+  // Hovering the thread shows which section that point leads to; click jumps, drag scrubs.
   const at = (clientY: number) => {
     const { p, marker, length } = state.current
     return progressAt(clientY, p, marker, length)
@@ -183,9 +194,11 @@ export function SideRail() {
   const show = (clientY: number) => {
     const hover = hoverRef.current
     if (!hover) return
-    const f = at(clientY)
     const { tops, max } = state.current
-    const { index } = activeSection(tops, f * max + window.innerHeight * PROBE)
+    const { index } = activeSection(
+      tops,
+      at(clientY) * max + window.innerHeight * PROBE,
+    )
     hover.style.transform = `translate3d(0, ${clientY}px, 0)`
     hover.hidden = false
     if (hoverLabelRef.current)
@@ -197,14 +210,42 @@ export function SideRail() {
       behavior: smooth && !reducedMotion() ? 'smooth' : 'instant',
     })
 
+  const thread = (
+    <>
+      <span
+        ref={(el) => {
+          threadRef.current.line = el
+        }}
+        className="absolute w-[1.5px] rounded-full"
+        style={{ top: INSET, bottom: INSET, right: 0 }}
+      />
+      {RAIL.map((section, k) => (
+        <span
+          key={section.id}
+          ref={(el) => {
+            threadRef.current.dots[k] = el
+          }}
+          className="rail-dot absolute top-0 right-0"
+        />
+      ))}
+      <span
+        ref={(el) => {
+          threadRef.current.seed = el
+        }}
+        className="rail-seed absolute top-0 right-0"
+      >
+        <Seed className="rail-seed-sway block h-11 w-9" />
+      </span>
+    </>
+  )
+
   return (
     <>
-      {/* Desktop: the ruler. */}
+      {/* Wide screens: the thread, with room either side to hover and click. */}
       <div
-        ref={rulerRef}
         aria-hidden="true"
-        className="rail-strip fixed inset-y-0 right-0 z-40 hidden cursor-crosshair touch-none overflow-hidden lg:block"
-        style={{ width: RAIL_W }}
+        className="fixed inset-y-0 right-0 z-40 hidden cursor-pointer touch-none lg:block"
+        style={{ width: THREAD_X * 2 }}
         onPointerMove={(event) => {
           show(event.clientY)
           if (event.buttons === 1) jump(event.clientY, false)
@@ -217,77 +258,30 @@ export function SideRail() {
           jump(event.clientY, true)
         }}
       >
-        <div className="rail-frost absolute inset-0" />
-        <div ref={ticksRef} className="absolute inset-x-0 top-0">
-          {Array.from({ length: TICKS }, (_, i) => (
+        <div className="absolute inset-y-0" style={{ right: THREAD_X }}>
+          {thread}
+          <div
+            ref={hoverRef}
+            hidden
+            className="rail-hover pointer-events-none absolute top-0 right-0"
+          >
+            <span className="absolute top-0 right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-current" />
             <span
-              key={i}
-              className="rail-tick absolute right-0 block h-px"
-              style={{
-                top: `${(i / (TICKS - 1)) * 100}%`,
-                width: i % 10 === 0 ? 22 : i % 5 === 0 ? 15 : 8,
-                opacity: i % 5 === 0 ? 0.75 : 0.4,
-              }}
-            >
-              {i % 10 === 0 && (
-                <span className="absolute right-7 -translate-y-1/2 font-mono text-[9px] opacity-70">
-                  {i}
-                </span>
-              )}
-            </span>
-          ))}
-        </div>
-        <div ref={markerRef} className="rail-marker absolute inset-x-0 top-0">
-          <span className="absolute inset-x-0 block h-px bg-dandelion shadow-[0_0_6px_var(--color-dandelion)]" />
-          <span
-            ref={readoutRef}
-            className="absolute top-1.5 right-1 font-mono text-[10px] font-semibold"
-          />
-        </div>
-        <div
-          ref={hoverRef}
-          hidden
-          className="rail-hover pointer-events-none absolute inset-x-0 top-0"
-        >
-          <span className="absolute inset-x-0 block h-px bg-current opacity-80" />
-          <span
-            ref={hoverLabelRef}
-            className="absolute right-1 bottom-1 font-mono text-[9px] tracking-[0.06em] uppercase"
-          />
+              ref={hoverLabelRef}
+              className="absolute top-0 right-4 -translate-y-1/2 font-display text-sm font-semibold whitespace-nowrap"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Phones and tablets: a thin ruler on the right edge. */}
-      <div
-        ref={phoneRulerRef}
-        aria-hidden="true"
-        className="rail-thin pointer-events-none fixed inset-y-0 right-0 z-40 w-2.5 lg:hidden"
-      >
-        {Array.from({ length: 21 }, (_, i) => (
-          <span
-            key={i}
-            className="rail-tick absolute right-0 block h-px"
-            style={{
-              top: `calc(${INSET}px + ${i / 20} * (100% - ${2 * INSET}px))`,
-              width: i % 2 ? 5 : 10,
-              opacity: i % 2 ? 0.4 : 0.7,
-            }}
-          />
-        ))}
-        <span
-          ref={phoneMarkerRef}
-          className="absolute top-0 right-0 block h-0.5 w-3.5 bg-dandelion shadow-[0_0_6px_var(--color-dandelion)]"
-        />
-      </div>
-
-      {/* Desktop: the section names, and the theme and résumé buttons. */}
+      {/* Wide screens: the section names, and the theme and résumé buttons. */}
       <nav
         aria-label="Sections"
         className="pointer-events-none fixed inset-0 z-40 hidden lg:block"
       >
         <div
-          className="pointer-events-auto absolute top-4 flex flex-col items-center gap-2"
-          style={{ right: (RAIL_W - 36) / 2 }}
+          className="pointer-events-auto absolute top-5 flex flex-col items-center gap-2"
+          style={{ right: THREAD_X - 18 }}
         >
           <ThemeToggle onSky={false} />
           <a
@@ -309,8 +303,8 @@ export function SideRail() {
                 }}
                 href={`#${section.id}`}
                 aria-current={k === current ? 'location' : undefined}
-                className="rail-label pointer-events-auto absolute top-0 flex origin-top-right font-display leading-none font-bold tracking-[0.02em] whitespace-pre uppercase"
-                style={{ right: RAIL_W + 10 }}
+                className="rail-label pointer-events-auto absolute top-0 flex origin-top-right font-display leading-none font-semibold tracking-[-0.02em] whitespace-pre"
+                style={{ right: THREAD_X * 2 + 8 }}
               >
                 <span className="sr-only">{section.label}</span>
                 {[...section.label].map((letter, j) => (
@@ -332,7 +326,7 @@ export function SideRail() {
       {/* Phones and tablets: a section pill that opens the list. */}
       <div
         ref={phoneRef}
-        className="rail-phone fixed bottom-4 left-1/2 z-50 -translate-x-1/2 lg:hidden"
+        className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 lg:hidden"
       >
         <div
           id="rail-menu"
@@ -370,13 +364,14 @@ export function SideRail() {
           aria-expanded={menuOpen}
           aria-controls="rail-menu"
           onClick={() => setMenuOpen((open) => !open)}
-          className="flex cursor-pointer items-center gap-2 rounded-full border-2 border-ink bg-cream px-4 py-2 font-display text-sm font-bold tracking-[0.04em] text-ink uppercase shadow-[3px_3px_0_var(--color-ink)] night:border-cream night:bg-night-window night:text-cream night:shadow-[3px_3px_0_rgb(0_0_0/0.5)]"
+          className="flex cursor-pointer items-center gap-1.5 rounded-full bg-cream/92 py-1.5 pr-4 pl-2.5 font-display text-[0.95rem] font-semibold text-ink shadow-[0_2px_12px_rgb(21_38_74/0.18)] backdrop-blur-sm night:bg-night-card/92 night:text-cream"
         >
+          <Seed className="h-6 w-5" />
           <span className="sr-only">Sections, now at </span>
           {RAIL[current].label}
           <ChevronUp
             aria-hidden="true"
-            className={`size-4 transition-transform ${menuOpen ? '' : 'rotate-180'}`}
+            className={`size-4 opacity-60 transition-transform ${menuOpen ? '' : 'rotate-180'}`}
           />
         </button>
       </div>

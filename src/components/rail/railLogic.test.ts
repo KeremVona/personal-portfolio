@@ -5,6 +5,7 @@ import {
   labelLayout,
   letterScatter,
   progress,
+  sectionMarks,
   progressAt,
 } from './railLogic'
 
@@ -75,5 +76,18 @@ describe('letterScatter', () => {
   it('is the same every time for a label', () => {
     expect(letterScatter('About')).toEqual(letterScatter('About'))
     expect(letterScatter('About')).toHaveLength(5)
+  })
+
+  it('drifts every letter in from the right, later letters from further', () => {
+    const letters = letterScatter('Experience')
+    expect(letters.every((l) => l.x > 0)).toBe(true)
+    expect(letters.at(-1)!.x).toBeGreaterThan(letters[0].x)
+    expect(letters.every((l) => Math.abs(l.turn) <= 14)).toBe(true)
+  })
+})
+
+describe('sectionMarks', () => {
+  it('places each section by where scrolling reaches it', () => {
+    expect(sectionMarks([0, 500, 1000, 4000], 2000)).toEqual([0, 0.25, 0.5, 1])
   })
 })

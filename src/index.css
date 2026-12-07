@@ -660,44 +660,78 @@ html[data-theme='night'].at-footer {
   }
 }
 
-/* The side rail (components/rail/SideRail.tsx): cream over the deep sky and at
-   night, ink over the light sections. Each piece gets data-tone from what's behind it. */
-.rail-tick,
+/* The side rail (components/rail/SideRail.tsx): a soft thread, a dot per section and a
+   drifting dandelion seed. Cream over the deep sky and at night, ink over the light
+   sections: each piece gets data-tone from what's behind it. */
 .rail-label,
-.rail-marker,
+.rail-dot,
+.rail-seed,
 .rail-hover {
   color: var(--color-cream);
+  transition: color 300ms ease;
 }
-.rail-tick {
-  background: currentColor;
-}
-[data-tone='light']:is(.rail-tick, .rail-label, .rail-marker),
-.rail-strip[data-tone='light'] .rail-hover {
+[data-tone='light']:is(.rail-label, .rail-dot, .rail-seed, .rail-hover) {
   color: var(--color-ink);
 }
 .rail-label {
   text-shadow:
-    0 0 4px rgb(15 29 54 / 0.55),
-    0 0 12px rgb(15 29 54 / 0.35);
-  transition: color 200ms ease;
+    0 0 6px rgb(15 29 54 / 0.45),
+    0 0 16px rgb(15 29 54 / 0.3);
 }
 .rail-label[data-tone='light'] {
   text-shadow:
-    0 0 4px var(--color-cream),
-    0 0 12px var(--color-cream);
+    0 0 6px var(--color-cream),
+    0 0 16px var(--color-cream);
 }
 .rail-label:focus-visible {
   outline: 2px solid var(--color-dandelion);
   outline-offset: 4px;
+  border-radius: 4px;
 }
-.rail-frost {
-  backdrop-filter: blur(8px);
-  background: rgb(15 29 54 / 0.25);
-  mask-image: linear-gradient(to left, #000 35%, transparent);
+.rail-dot::before {
+  content: '';
+  position: absolute;
+  right: -3.75px;
+  top: -3.75px;
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  opacity: 0.6;
+  transition:
+    background-color 300ms ease,
+    opacity 300ms ease;
 }
-.rail-strip[data-tone='light'] .rail-frost {
-  background: color-mix(in srgb, var(--color-cream) 55%, transparent);
+.rail-dot[data-passed='true']::before {
+  background: currentColor;
+  opacity: 0.85;
 }
+/* The seed's stem sits on the thread, its parachute above. */
+.rail-seed > svg {
+  translate: 50% -62%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The seed drifts after the scroll a little, and sways. */
+  .rail-seed {
+    transition:
+      transform 600ms cubic-bezier(0.22, 0.8, 0.3, 1),
+      color 300ms ease;
+  }
+  .rail-seed-sway {
+    transform-origin: 50% 83%;
+    animation: seed-sway 4.2s ease-in-out infinite;
+  }
+}
+@keyframes seed-sway {
+  0%,
+  100% {
+    rotate: -7deg;
+  }
+  50% {
+    rotate: 7deg;
+  }
+}
+
 /* On wide screens the rail is the scrollbar, so the browser's own one goes. */
 @media (min-width: 64rem) {
   html {

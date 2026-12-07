@@ -97,16 +97,24 @@ export const progressAt = (
   length: number,
 ) => Math.min(1, Math.max(0, p + (y - marker) / length))
 
-/** A seeded scatter for each letter of a flying label: x, y (px) and turn (deg). */
+/** Each section's place on the thread: the progress at which scrolling reaches it. */
+export const sectionMarks = (tops: readonly number[], maxScroll: number) =>
+  tops.map((top) => progress(top, maxScroll))
+
+/**
+ * Where each letter of an incoming label starts, like seeds on a breeze: off to the
+ * right (later letters further), a little up or down, slightly turned. x, y in px,
+ * turn in degrees; the label settles as its scatter goes to 0.
+ */
 export function letterScatter(label: string, seed = 7) {
   let s = seed + label.length * 31
   const rand = () => {
     s = (s * 16807) % 2147483647
     return s / 2147483647
   }
-  return [...label].map(() => ({
-    x: (rand() - 0.5) * 70,
-    y: (rand() - 0.5) * 90,
-    turn: (rand() - 0.5) * 50,
+  return [...label].map((_, j) => ({
+    x: 12 + j * 4 + rand() * 10,
+    y: Math.sin(j * 1.3 + rand()) * 12,
+    turn: (rand() - 0.5) * 28,
   }))
 }
