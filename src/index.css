@@ -659,3 +659,52 @@ html[data-theme='night'].at-footer {
     transition: opacity 600ms ease;
   }
 }
+
+/* The side rail (components/rail/SideRail.tsx): cream over the deep sky and at
+   night, ink over the light sections. Each piece gets data-tone from what's behind it. */
+.rail-tick,
+.rail-label,
+.rail-marker,
+.rail-hover {
+  color: var(--color-cream);
+}
+.rail-tick {
+  background: currentColor;
+}
+[data-tone='light']:is(.rail-tick, .rail-label, .rail-marker),
+.rail-strip[data-tone='light'] .rail-hover {
+  color: var(--color-ink);
+}
+.rail-label {
+  text-shadow:
+    0 0 4px rgb(15 29 54 / 0.55),
+    0 0 12px rgb(15 29 54 / 0.35);
+  transition: color 200ms ease;
+}
+.rail-label[data-tone='light'] {
+  text-shadow:
+    0 0 4px var(--color-cream),
+    0 0 12px var(--color-cream);
+}
+.rail-label:focus-visible {
+  outline: 2px solid var(--color-dandelion);
+  outline-offset: 4px;
+}
+.rail-frost {
+  backdrop-filter: blur(8px);
+  background: rgb(15 29 54 / 0.25);
+  mask-image: linear-gradient(to left, #000 35%, transparent);
+}
+.rail-strip[data-tone='light'] .rail-frost {
+  background: color-mix(in srgb, var(--color-cream) 55%, transparent);
+}
+/* On wide screens the rail is the scrollbar, so the browser's own one goes. */
+@media (min-width: 64rem) {
+  html {
+    scrollbar-width: none;
+    scrollbar-gutter: auto;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
+}

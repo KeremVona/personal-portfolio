@@ -1,4 +1,4 @@
-import { Nav } from './components/Nav'
+import { SideRail } from './components/rail/SideRail'
 import { SkipLink } from './components/SkipLink'
 import { useInitialHashScroll } from './hooks/useInitialHashScroll'
 import { About } from './sections/About'
@@ -13,7 +13,7 @@ function App() {
   return (
     <>
       <SkipLink />
-      <Nav />
+      <SideRail />
       <main id="main" tabIndex={-1} className="focus:outline-none">
         <Hero />
         <About />

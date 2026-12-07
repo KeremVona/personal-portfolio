@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import {
+  HANDOFF,
+  activeSection,
+  labelLayout,
+  letterScatter,
+  progress,
+  progressAt,
+} from './railLogic'
+
+const TOPS = [0, 900, 2000, 3500, 5000]
+const M = { top: 100, bottom: 800, small: 20, big: 40, scaleSmall: 0.5 }
+
+describe('activeSection', () => {
+  it('starts on the first section', () => {
+    expect(activeSection(TOPS, 100)).toEqual({ index: 0, t: 0 })
+  })
+
+  it('brings the next section in over the handoff', () => {
+    expect(activeSection(TOPS, 900 - HANDOFF / 2)).toEqual({ index: 0, t: 0.5 })
+  })
+
+  it('switches once the next section reaches the probe', () => {
+    expect(activeSection(TOPS, 900)).toEqual({ index: 1, t: 0 })
+  })
+
+  it('stays on the last section to the end', () => {
+    expect(activeSection(TOPS, 9000)).toEqual({ index: 4, t: 0 })
+  })
+})
+
+describe('labelLayout', () => {
+  it('shows the current label big, at the top, and the rest at the bottom', () => {
+    const places = labelLayout(5, 0, 0, M)
+    expect(places[0]).toEqual({ y: 100, scale: 1, scatter: 0 })
+    expect(places.slice(1).map((p) => p.y)).toEqual([740, 760, 780, 800])
+    expect(places[1].scale).toBe(0.5)
+  })
+
+  it('stacks past labels small above the current one', () => {
+    const places = labelLayout(5, 2, 0, M)
+    expect(places.map((p) => p.y).slice(0, 3)).toEqual([100, 120, 140])
+    expect(places[2].scale).toBe(1)
+  })
+
+  it('hands over continuously at the switch', () => {
+    const before = labelLayout(5, 1, 1, M)
+    const after = labelLayout(5, 2, 0, M)
+    for (let k = 0; k < 5; k++) {
+      expect(before[k].y).toBeCloseTo(after[k].y)
+      expect(before[k].scale).toBeCloseTo(after[k].scale)
+    }
+  })
+
+  it('scatters only the incoming label, most at mid-flight', () => {
+    const places = labelLayout(5, 1, 0.5, M)
+    expect(places[2].scatter).toBeCloseTo(1)
+    expect(places.filter((p) => p.scatter > 0)).toHaveLength(1)
+  })
+})
+
+describe('progress', () => {
+  it('runs 0 to 1 and clamps', () => {
+    expect(progress(500, 1000)).toBe(0.5)
+    expect(progress(-20, 1000)).toBe(0)
+    expect(progress(10, 0)).toBe(0)
+  })
+
+  it('maps a point on the rail back to progress', () => {
+    expect(progressAt(300, 0.5, 200, 1000)).toBeCloseTo(0.6)
+  })
+})
+
+describe('letterScatter', () => {
+  it('is the same every time for a label', () => {
+    expect(letterScatter('About')).toEqual(letterScatter('About'))
+    expect(letterScatter('About')).toHaveLength(5)
+  })
+})
