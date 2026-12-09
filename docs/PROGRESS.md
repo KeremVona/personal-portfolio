@@ -65,7 +65,7 @@ _Last updated: 2026-12-07_
 - A project with two or more screenshots shows them as a slideshow (`projects/Slideshow.tsx`), on the card cover and in the panel.
 - It crossfades every 5s and has back, pause and forward buttons with a "1 / 3" counter.
 - It waits while a mouse hovers and while off screen, and starts paused with reduced motion.
-- AgriTech's media comes from its README (updated 2026-12-09): four 16:10 screenshots for the slideshows, and three screen recordings as animated WebP in an "In action" strip in the panel (uncropped, a pause button each, paused under reduced motion). `npm run art:agritech "<AgriTech repo>/docs/media/readme"` regenerates them; the clips skip vite-imagetools (`vite.config.ts`), which would keep only one frame. The panel slideshow is now 16:10 too.
+- AgriTech's media comes from its README (updated 2026-12-09): four 16:10 screenshots for the slideshows, and three screen recordings as animated WebP in an "In action" strip in the panel (uncropped, a pause button each, paused under reduced motion). `npm run art:agritech "<AgriTech repo>/docs/media/readme"` regenerates them. Encircled (HOI4) got the same treatment on 2026-12-09 from its rebuilt README: eight screenshots (tall pages cropped to 16:10 from the top, the desktop app and phone shots on a backdrop), three clips, and its text and stack rewritten for the rebuild (`npm run art:encircled "<Encircled repo>/docs/readme"`). Both use `scripts/prepare-project-media.mjs`; the clips skip vite-imagetools (`vite.config.ts`), which would keep only one frame. The panel slideshow is now 16:10 too.
 
 All spec and plan paths are under `docs/superpowers/`.
 
@@ -96,7 +96,7 @@ All five sections are built. What's left:
 
 ## Waiting on Kerem
 
-- **Projects content:** HOI4 screenshots or a short recording, the HOI4 tech stack, and the third project. Until then the cards show placeholders (on the README launch checklist).
+- **Projects content:** the third project. The HOI4 highlights were rewritten for its rebuild, so they no longer match the résumé word for word.
 - **Agriculture project name:** the résumé says "Agricultural Management and Platform"; the site uses "Agricultural Management Platform".
 - **Headline size:** the hero headline is `clamp(2.25rem, 5.6vw, 5.75rem)` in a 62% column, to match the approved mockup. The spec said about 88–92px in a 58% column. He needs to confirm.
 - **Footer image rights:** confirm where `674561874.png` came from and that it may be published.

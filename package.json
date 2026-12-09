@@ -15,7 +15,8 @@
     "art:hero": "node scripts/prepare-hero-art.mjs",
     "art:about": "node scripts/prepare-about-art.mjs",
     "art:footer": "node scripts/prepare-footer-art.mjs",
-    "art:agritech": "node scripts/prepare-agritech-media.mjs"
+    "art:agritech": "node scripts/prepare-project-media.mjs agritech",
+    "art:encircled": "node scripts/prepare-project-media.mjs encircled"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

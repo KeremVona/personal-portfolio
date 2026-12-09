@@ -50,7 +50,7 @@ The site goes on **GitHub Pages** at **keremvona.com** (www.keremvona.com redire
    Check them against GitHub's [custom domain docs](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) before saving.
 
 7. Repo Settings → Pages → **Custom domain**: enter `keremvona.com` and Save. Deploys from a workflow ignore a `CNAME` file, so this setting is the one that counts. Without it the site would publish under `keremvona.github.io/personal-portfolio/`, where the root-relative asset paths break.
-8. Add screenshots for the HOI4 project in `src/content/projects.ts` (AgriTech has its own).
+8. ~~Add screenshots for the HOI4 project~~ (done 2026-12-09, from the Encircled README).
 9. ~~Actions → Deploy → **Run workflow**.~~ Done: live at keremvona.com.
 10. Repo Settings → Pages: enable **Enforce HTTPS** once the certificate is issued (DNS can take up to a day).
 11. ~~Add the `push` trigger to `.github/workflows/deploy.yml`.~~ Done.
