@@ -44,6 +44,19 @@ export type ProjectMedia =
   | { kind: 'image'; variants: ImagetoolsMetadata[]; alt: string }
   | { kind: 'video'; src: string; poster: string; alt: string }
 
+/** A short looping screen recording, shown uncropped with a pause button. */
+export interface ProjectClip {
+  /** The animated image. */
+  src: string
+  /** Its last frame, shown while paused and with reduced motion. */
+  still: string
+  width: number
+  height: number
+  alt: string
+  /** What the clip shows, in a few words. */
+  caption: string
+}
+
 export interface ProjectItem {
   slug: string
   name: string
@@ -58,4 +71,6 @@ export interface ProjectItem {
   liveUrl?: string
   /** Empty until screenshots exist; the first image is the card cover. */
   media: ProjectMedia[]
+  /** Screen recordings, shown in the panel under the screenshots. */
+  clips?: ProjectClip[]
 }

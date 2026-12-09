@@ -65,7 +65,7 @@ _Last updated: 2026-12-07_
 - A project with two or more screenshots shows them as a slideshow (`projects/Slideshow.tsx`), on the card cover and in the panel.
 - It crossfades every 5s and has back, pause and forward buttons with a "1 / 3" counter.
 - It waits while a mouse hovers and while off screen, and starts paused with reduced motion.
-- AgriTech's three screenshots live in `src/assets/projects/` as WebP. The original PNGs are in `reference/projects/`.
+- AgriTech's media comes from its README (updated 2026-12-09): four 16:10 screenshots for the slideshows, and three screen recordings as animated WebP in an "In action" strip in the panel (uncropped, a pause button each, paused under reduced motion). `npm run art:agritech "<AgriTech repo>/docs/media/readme"` regenerates them; the clips skip vite-imagetools (`vite.config.ts`), which would keep only one frame. The panel slideshow is now 16:10 too.
 
 All spec and plan paths are under `docs/superpowers/`.
 

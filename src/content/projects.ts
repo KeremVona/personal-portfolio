@@ -1,6 +1,13 @@
-import agritech1 from '../assets/projects/agritech-1.webp?w=480;960;1440&format=webp&quality=80&as=metadata'
-import agritech2 from '../assets/projects/agritech-2.webp?w=480;960;1440&format=webp&quality=80&as=metadata'
-import agritech3 from '../assets/projects/agritech-3.webp?w=480;960;1440&format=webp&quality=80&as=metadata'
+import agritechHero from '../assets/projects/agritech-hero.webp?w=480;960;1440&format=webp&quality=80&as=metadata'
+import agritechDiagnostics from '../assets/projects/agritech-diagnostics.webp?w=480;960;1440&format=webp&quality=80&as=metadata'
+import agritechWater from '../assets/projects/agritech-water.webp?w=480;960;1440&format=webp&quality=80&as=metadata'
+import agritechMap from '../assets/projects/agritech-map.webp?w=480;960;1440&format=webp&quality=80&as=metadata'
+import diagnosisClip from '../assets/projects/agritech-diagnosis-clip.webp?url'
+import diagnosisStill from '../assets/projects/agritech-diagnosis-still.webp?url'
+import irrigationClip from '../assets/projects/agritech-irrigation-clip.webp?url'
+import irrigationStill from '../assets/projects/agritech-irrigation-still.webp?url'
+import progressionClip from '../assets/projects/agritech-progression-clip.webp?url'
+import progressionStill from '../assets/projects/agritech-progression-still.webp?url'
 import type { ProjectItem } from './types'
 
 const variants = (meta: ImagetoolsMetadata | ImagetoolsMetadata[]) =>
@@ -47,21 +54,53 @@ export const PROJECTS: ProjectItem[] = [
       'GLSL',
     ],
     repoUrl: 'https://github.com/KeremVona/agritech',
+    // Screenshots and recordings from the AgriTech README (npm run art:agritech).
     media: [
       {
         kind: 'image',
-        variants: variants(agritech1),
-        alt: 'The AgriTech landing page: “Cultivate your crops with AgriTech” over a leaf canopy',
+        variants: variants(agritechHero),
+        alt: 'The AgriTech landing page',
       },
       {
         kind: 'image',
-        variants: variants(agritech2),
-        alt: 'The leaf scanner diagnosing a tomato leaf with late blight at 96.4% confidence',
+        variants: variants(agritechDiagnostics),
+        alt: 'Leaf diagnostics result: late blight at 96% confidence, with treatments and risk factors',
       },
       {
         kind: 'image',
-        variants: variants(agritech3),
-        alt: 'A field parcel’s soil moisture chart, water budget gauge and valve control',
+        variants: variants(agritechWater),
+        alt: 'A parcel’s water dashboard: soil moisture chart, forecast, water budget gauge and valve control',
+      },
+      {
+        kind: 'image',
+        variants: variants(agritechMap),
+        alt: 'The field map with two demo parcels on satellite imagery',
+      },
+    ],
+    clips: [
+      {
+        src: diagnosisClip,
+        still: diagnosisStill,
+        width: 760,
+        height: 354,
+        alt: 'A tomato leaf is scanned and diagnosed as late blight with 96% confidence',
+        caption: 'Leaf diagnostics: one photo to a treatment plan',
+      },
+      {
+        src: irrigationClip,
+        still: irrigationStill,
+        width: 760,
+        height: 322,
+        alt: 'Two days of soil moisture: it dries in the sun, stays flat at night, and the valve opens at the refill point',
+        caption: 'Smart irrigation: water only when the soil asks',
+      },
+      {
+        src: progressionClip,
+        still: progressionStill,
+        width: 440,
+        height: 416,
+        alt: 'A tomato leaf goes from healthy to severe early blight over 19 days',
+        caption: 'Disease progression: watch a disease grow',
       },
     ],
   },

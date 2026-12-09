@@ -41,6 +41,7 @@ The stack: Vite 8 · React 19 · TypeScript 7 (strict) · **Tailwind CSS v4 via 
 | `npm run art:hero`                                            | Regenerate the hero layers (day and night), cloud box and share image (needs `reference/647386481.png` and `hero-dark.png`) |
 | `npm run art:about`                                           | Regenerate the About painting and its pond pieces (needs `reference/671.png`)                                               |
 | `npm run art:footer`                                          | Regenerate the footer sky, day and night (needs the private `reference/674561874.png` and `footer-dark.png`)                |
+| `npm run art:agritech <dir>`                                  | Regenerate the AgriTech screenshots and clips from the AgriTech repo's `docs/media/readme` folder                           |
 
 **The gate before every commit:** `npm test && npm run typecheck && npm run lint && npm run format:check && npm run build`
 

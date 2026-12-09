@@ -7,7 +7,8 @@ import { stepSlide } from './projectLogic'
 /** How long each screenshot shows before the next one fades in. */
 const CYCLE_MS = 5000
 
-const BUTTON =
+/** The small square media buttons (also the clips' pause button). */
+export const MEDIA_BUTTON =
   'flex size-8 cursor-pointer items-center justify-center border-2 border-ink bg-paper text-ink hover:bg-haze focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
 
 type ImageMedia = Extract<ProjectMedia, { kind: 'image' }>
@@ -105,7 +106,7 @@ export function Slideshow({
             type="button"
             aria-label="Previous screenshot"
             onClick={() => setIndex((i) => stepSlide(i, -1, count))}
-            className={BUTTON}
+            className={MEDIA_BUTTON}
           >
             <ChevronLeft aria-hidden="true" size={16} />
           </button>
@@ -113,7 +114,7 @@ export function Slideshow({
             type="button"
             aria-label={paused ? 'Play the slideshow' : 'Pause the slideshow'}
             onClick={() => setPaused((p) => !p)}
-            className={BUTTON}
+            className={MEDIA_BUTTON}
           >
             {paused ? (
               <Play aria-hidden="true" size={14} />
@@ -125,7 +126,7 @@ export function Slideshow({
             type="button"
             aria-label="Next screenshot"
             onClick={() => setIndex((i) => stepSlide(i, 1, count))}
-            className={BUTTON}
+            className={MEDIA_BUTTON}
           >
             <ChevronRight aria-hidden="true" size={16} />
           </button>

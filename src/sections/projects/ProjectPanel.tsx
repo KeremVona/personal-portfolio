@@ -1,11 +1,16 @@
+import { Pause, Play } from 'lucide-react'
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { TAG_LABEL } from '../../components/labelStyle'
-import type { ProjectItem, ProjectMedia } from '../../content/types'
+import type {
+  ProjectClip,
+  ProjectItem,
+  ProjectMedia,
+} from '../../content/types'
 import { largest, srcSet } from './art'
 import { MediaPlaceholder } from './MediaPlaceholder'
 import { projectLinks } from './projectLogic'
-import { Slideshow } from './Slideshow'
+import { MEDIA_BUTTON, Slideshow } from './Slideshow'
 
 export interface ProjectPanelHandle {
   open: (project: ProjectItem) => void
@@ -106,6 +111,17 @@ function PanelContent({
         {/* Keyed so the next project starts at its first screenshot. */}
         <Gallery key={project.slug} project={project} />
 
+        {project.clips && project.clips.length > 0 && (
+          <>
+            <h3 className={`mt-7 ${LABEL}`}>In action</h3>
+            <div className="mt-3 space-y-5">
+              {project.clips.map((clip) => (
+                <Clip key={clip.src} clip={clip} />
+              ))}
+            </div>
+          </>
+        )}
+
         <h3 className={`mt-7 ${LABEL}`}>What I built</h3>
         <ul className="mt-2.5 list-disc space-y-2 pl-5 text-[0.9rem] leading-relaxed text-ink-soft marker:text-sky">
           {project.highlights.map((highlight) => (
@@ -164,7 +180,7 @@ function Gallery({ project }: { project: ProjectItem }) {
         slides={images}
         label={`${project.name} screenshots`}
         sizes={MEDIA_SIZES}
-        className="mt-6 aspect-[2/1] border-2 border-ink"
+        className="mt-6 aspect-[16/10] border-2 border-ink"
       />
     )
 
@@ -228,5 +244,49 @@ function MediaItem({ item }: { item: ProjectMedia }) {
       decoding="async"
       className="aspect-video w-full border-2 border-ink object-cover"
     />
+  )
+}
+
+/**
+ * A screen recording as a looping animated image, uncropped. The button swaps it
+ * for its last frame and back (WCAG 2.2.2); with reduced motion it starts paused.
+ */
+function Clip({ clip }: { clip: ProjectClip }) {
+  const [playing, setPlaying] = useState(
+    () =>
+      !(
+        typeof matchMedia === 'function' &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      ),
+  )
+  return (
+    <figure>
+      <div className="relative border-2 border-ink bg-white">
+        <img
+          src={playing ? clip.src : clip.still}
+          width={clip.width}
+          height={clip.height}
+          alt={clip.alt}
+          loading="lazy"
+          decoding="async"
+          className="block h-auto w-full"
+        />
+        <button
+          type="button"
+          aria-label={`${playing ? 'Pause' : 'Play'}: ${clip.caption}`}
+          onClick={() => setPlaying((p) => !p)}
+          className={`absolute right-2 bottom-2 ${MEDIA_BUTTON}`}
+        >
+          {playing ? (
+            <Pause aria-hidden="true" size={14} />
+          ) : (
+            <Play aria-hidden="true" size={14} />
+          )}
+        </button>
+      </div>
+      <figcaption className="mt-2 text-sm text-ink-soft">
+        {clip.caption}
+      </figcaption>
+    </figure>
   )
 }
