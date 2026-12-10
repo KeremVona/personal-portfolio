@@ -1,0 +1,424 @@
+/**
+ * Draws the footer computer prism with WebGL1 in a single full-quad fragment pass:
+ * subtle CRT hover sheen, soft white incident light shaft, impact flare + drifting
+ * bokeh discs, internal CRT chromatic caustics/bloom, and a Snell-deflected
+ * spectral_zucconi6 iridescent rainbow fan tuned for both Night (screen) and Day
+ * (saturated alpha). Zero runtime dependencies.
+ * See docs/superpowers/specs/2026-12-10-footer-prism-design.md.
+ */
+import {
+  CASING,
+  CRT,
+  PRISM_LOOK,
+  type ArtMapping,
+  type Point,
+  type PrismOptics,
+} from './prismLogic'
+
+export interface PrismFrame {
+  cssWidth: number
+  cssHeight: number
+  mapping: ArtMapping
+  optics: PrismOptics
+  pointer: Point
+  active: number
+  hover: number
+  time: number
+  night: boolean
+}
+
+export interface PrismRenderer {
+  resize(cssWidth: number, cssHeight: number, dpr: number): void
+  clear(): void
+  draw(frame: PrismFrame): void
+  destroy(): void
+}
+
+const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`)
+
+export const VERTEX = `
+attribute vec2 a_pos;
+varying vec2 v_uv;
+void main() {
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+  v_uv = a_pos * 0.5 + 0.5;
+}`
+
+// Geometry and Option B (Warm CRT Prism) look constants come straight from prismLogic.ts
+// so shader and pure TypeScript math stay in lockstep.
+export const FRAGMENT = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+varying vec2 v_uv;
+
+uniform vec4 u_artMap;    // originX, originY, scaleX * cssWidth, scaleY * cssHeight
+uniform vec4 u_entryExit; // entry.x, entry.y, exit.x, exit.y
+uniform vec4 u_dirs;      // dirIn.x, dirIn.y, dirOut.x, dirOut.y
+uniform vec4 u_state;     // pointer.x, pointer.y, active, hover
+uniform vec2 u_env;       // time, night (1.0 night, 0.0 day)
+
+const vec2 CASING_C = vec2(${f(CASING.cx)}, ${f(CASING.cy)});
+const vec2 CASING_H = vec2(${f(CASING.hx)}, ${f(CASING.hy)});
+const float CASING_R = ${f(CASING.r)};
+const vec2 CRT_C = vec2(${f(CRT.cx)}, ${f(CRT.cy)});
+const vec2 CRT_H = vec2(${f(CRT.hx)}, ${f(CRT.hy)});
+const float CRT_R = ${f(CRT.r)};
+
+const float BEAM_CORE = ${f(PRISM_LOOK.beamCore)};
+const float BEAM_HALO = ${f(PRISM_LOOK.beamHalo)};
+const float BEAM_INT = ${f(PRISM_LOOK.beamIntensity)};
+const float FLARE_SZ = ${f(PRISM_LOOK.flareSize)};
+const float BOKEH_STR = ${f(PRISM_LOOK.bokehStrength)};
+const float CRT_CAUSTIC = ${f(PRISM_LOOK.crtCaustic)};
+const float CRT_BLOOM = ${f(PRISM_LOOK.crtBloom)};
+const float FAN_BASE_W = ${f(PRISM_LOOK.fanBaseW)};
+const float FAN_SPREAD = ${f(PRISM_LOOK.fanSpread)};
+const float FAN_DECAY = ${f(PRISM_LOOK.fanDecay)};
+const float FAN_INT = ${f(PRISM_LOOK.fanIntensity)};
+const float IRID_STR = ${f(PRISM_LOOK.iridStrength)};
+const float DAY_ALPHA = ${f(PRISM_LOOK.dayAlpha)};
+
+float sdRoundedBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - (b - vec2(r));
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Alan Zucconi's 6-bump spectral curve for continuous optical dispersion.
+vec3 bump3y(vec3 x, vec3 yoffset) {
+  vec3 y = 1.0 - x * x;
+  return clamp(y - yoffset, 0.0, 1.0);
+}
+vec3 spectral_zucconi6(float x) {
+  const vec3 c1 = vec3(3.54585104, 2.93225262, 2.41593945);
+  const vec3 x1 = vec3(0.69549072, 0.49228336, 0.27699880);
+  const vec3 y1 = vec3(0.02312639, 0.15225084, 0.52607955);
+  const vec3 c2 = vec3(3.90307140, 3.21182957, 3.96587128);
+  const vec3 x2 = vec3(0.11748627, 0.86755042, 0.66077860);
+  const vec3 y2 = vec3(0.84897130, 0.88445281, 0.73949448);
+  return bump3y(c1 * (x - x1), y1) + bump3y(c2 * (x - x2), y2);
+}
+
+float segProj(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  return clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+}
+
+void main() {
+  vec2 p = vec2(
+    u_artMap.x + v_uv.x * u_artMap.z,
+    u_artMap.y + (1.0 - v_uv.y) * u_artMap.w
+  );
+
+  vec2 entry = u_entryExit.xy;
+  vec2 exitPt = u_entryExit.zw;
+  vec2 dirIn = u_dirs.xy;
+  vec2 dirOut = u_dirs.zw;
+  vec2 pointer = u_state.xy;
+  float active = u_state.z;
+  float hover = u_state.w;
+  float time = u_env.x;
+  float night = u_env.y;
+
+  float dCasing = sdRoundedBox(p - CASING_C, CASING_H, CASING_R);
+  float dCrt = sdRoundedBox(p - CRT_C, CRT_H, CRT_R);
+  float outsideCasing = smoothstep(-3.0, 6.0, dCasing);
+  float insideCrt = 1.0 - smoothstep(-6.0, 4.0, dCrt);
+
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+
+  // 1. Subtle CRT glass sheen when hovering near the computer.
+  if (hover > 0.001 && insideCrt > 0.001) {
+    vec2 relP = (pointer - CRT_C) / CRT_H;
+    vec2 rel = (p - CRT_C) / CRT_H;
+    float diag = dot(rel - relP * 0.28, normalize(vec2(0.75, 0.66)));
+    float sheen = exp(-diag * diag * 11.0) * 0.20 + exp(-diag * diag * 45.0) * 0.14;
+    float rim = smoothstep(-16.0, -1.0, dCrt) * insideCrt;
+    vec3 hintCol = mix(
+      vec3(0.95, 0.98, 1.0),
+      spectral_zucconi6(clamp(0.5 + diag * 0.55, 0.0, 1.0)),
+      0.28
+    );
+    float hintAmt = (sheen + rim * 0.22) * hover * (1.0 - active * 0.6);
+    col += hintCol * hintAmt * mix(0.85, 1.0, night);
+    alpha = max(alpha, hintAmt * mix(0.65, 0.85, night));
+  }
+
+  if (active > 0.001) {
+    // 2. Soft atmospheric white incident beam stopping cleanly at the casing edge.
+    vec2 backDir = -dirIn;
+    vec2 perpIn = vec2(-dirIn.y, dirIn.x);
+    float tIn = dot(p - entry, backDir);
+    float dIn = abs(dot(p - entry, perpIn));
+    float inMask = smoothstep(-8.0, 10.0, tIn) * outsideCasing;
+    float longFade = exp(-max(tIn, 0.0) / 1450.0);
+    float core = exp(-dIn * dIn / (BEAM_CORE * BEAM_CORE * 2.0));
+    float mid = exp(-dIn / (BEAM_CORE * 3.8)) * 0.42;
+    float halo = exp(-dIn / BEAM_HALO) * 0.22 * exp(-max(tIn, 0.0) / 560.0);
+    float beamVal = (core + mid + halo) * inMask * longFade * BEAM_INT * active;
+    vec3 beamCol = mix(vec3(0.96, 0.98, 1.0), vec3(1.0, 0.99, 0.96), 0.35);
+
+    // 3. Impact lens flare, anamorphic streak and drifting bokeh discs.
+    vec2 toEntry = p - entry;
+    float rEntry = length(toEntry);
+    float flareCore = exp(-rEntry * rEntry / pow(20.0 * FLARE_SZ, 2.0)) * 1.15;
+    float flareHalo = exp(-rEntry / (88.0 * FLARE_SZ)) * 0.42;
+    float streakAlong = abs(dot(toEntry, perpIn));
+    float streakAcross = abs(dot(toEntry, dirIn));
+    float streak =
+      exp(-streakAlong / (125.0 * FLARE_SZ)) *
+      exp(-streakAcross / (5.5 * FLARE_SZ)) *
+      0.55;
+    float flareVal = (flareCore + flareHalo + streak) * active * mix(0.85, 1.0, night);
+    vec3 flareCol = vec3(1.0, 0.98, 0.95);
+
+    vec3 bokehCol = vec3(0.0);
+    float bokehA = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      float drift = sin(time * (0.45 + fi * 0.12) + fi * 2.1) * 14.0;
+      float driftP = cos(time * (0.38 + fi * 0.15) + fi * 1.7) * 10.0;
+      float side = i < 2 ? -1.0 : 1.0;
+      float distAlong = (75.0 + fi * 95.0) * side + drift;
+      vec2 axis = i < 2 ? dirIn : dirOut;
+      vec2 perpA = vec2(-axis.y, axis.x);
+      vec2 bPos = (i < 2 ? entry : exitPt) + axis * distAlong + perpA * driftP;
+      float br = length(p - bPos);
+      float rad = (14.0 + fi * 9.0) * FLARE_SZ;
+      float disc =
+        smoothstep(rad + 6.0, rad - 8.0, br) *
+        (0.45 + 0.55 * smoothstep(rad * 0.2, rad * 0.92, br));
+      vec3 tint = spectral_zucconi6(fract(0.18 + fi * 0.24 + time * 0.02));
+      float bAmt = disc * 0.14 * BOKEH_STR * active * mix(0.45, 1.0, night);
+      bokehCol += mix(vec3(1.0), tint, 0.72) * bAmt;
+      bokehA = max(bokehA, bAmt);
+    }
+
+    // 4. Internal CRT glass refraction, bezel rainbow glints and screen bloom.
+    vec3 crtCol = vec3(0.0);
+    float crtA = 0.0;
+    if (insideCrt > 0.001) {
+      float hSeg = segProj(p, entry, exitPt);
+      vec2 segVec = exitPt - entry;
+      float segLen = max(length(segVec), 0.001);
+      vec2 segDir = segVec / segLen;
+      vec2 segPerp = vec2(-segDir.y, segDir.x);
+      float signedOff = dot(p - mix(entry, exitPt, hSeg), segPerp);
+      float fanIntW = 14.0 + hSeg * 48.0;
+      float wlIn = clamp(signedOff / fanIntW * 0.5 + 0.5, 0.0, 1.0);
+      float beamInEnv = exp(-pow(abs(signedOff) / fanIntW, 2.0) * 1.8);
+      vec3 inSpec = mix(vec3(1.0), spectral_zucconi6(wlIn), smoothstep(0.05, 0.85, hSeg));
+
+      float rimBand = smoothstep(-22.0, -1.0, dCrt);
+      float nearEnds =
+        exp(-length(p - entry) / 135.0) + exp(-length(p - exitPt) / 145.0);
+      float rimGlint = rimBand * nearEnds * 0.85;
+      float rimPhase = 0.5 + 0.5 * sin(dot(p - CRT_C, vec2(0.015, 0.02)) + time * 0.5);
+      vec3 rimSpec = spectral_zucconi6(clamp(0.15 + 0.7 * rimPhase, 0.0, 1.0));
+      float crtCenterGlow = exp(-length((p - CRT_C) / CRT_H) * 1.15) * CRT_BLOOM;
+
+      float cAmt =
+        (beamInEnv * 0.42 * CRT_CAUSTIC + rimGlint * CRT_CAUSTIC + crtCenterGlow * 0.42) *
+        insideCrt *
+        active;
+      crtCol =
+        (inSpec * beamInEnv * 0.48 * CRT_CAUSTIC +
+          rimSpec * rimGlint * 0.72 * CRT_CAUSTIC +
+          mix(vec3(0.85, 0.93, 1.0), inSpec, 0.5) * crtCenterGlow * 0.45) *
+        insideCrt *
+        active;
+      crtA = clamp(cAmt, 0.0, 0.88);
+    }
+
+    // 5. Refracted iridescent rainbow fan emerging from exitPt along dirOut.
+    vec2 perpOut = vec2(-dirOut.y, dirOut.x);
+    float along = dot(p - exitPt, dirOut);
+    float across = dot(p - exitPt, perpOut);
+    float outMask = smoothstep(-10.0, 16.0, along) * outsideCasing;
+    float halfW = FAN_BASE_W + max(along, 0.0) * FAN_SPREAD;
+    float v = across / max(halfW, 1.0);
+    float wl = clamp(v * 0.5 + 0.5, 0.0, 1.0);
+
+    float wave1 = sin(along * 0.0085 - time * 1.35 + v * 3.2);
+    float wave2 = cos(along * 0.014 - time * 0.85 - v * 4.6);
+    float irid = 0.5 + 0.5 * (0.6 * wave1 + 0.4 * wave2);
+    float wlShift = clamp(wl + (irid - 0.5) * 0.075 * IRID_STR, 0.0, 1.0);
+    vec3 spec = spectral_zucconi6(wlShift);
+
+    float throat = exp(-max(along, 0.0) / 140.0);
+    spec = mix(spec, vec3(1.0, 0.99, 0.96), throat * 0.42);
+    spec *= 1.0 + (irid - 0.45) * 0.34 * IRID_STR;
+
+    float envCore = exp(-pow(abs(v), 2.35) * 1.45);
+    float envGlow = exp(-abs(v) * 1.55) * 0.32 * mix(0.45, 1.0, night);
+    float distFade = exp(-max(along, 0.0) / FAN_DECAY);
+    // Keep contact copy in the upper sky legible even when aiming upward from the grass.
+    float topSafe = mix(0.55, 1.0, smoothstep(140.0, 440.0, p.y));
+
+    float fanEnergy = (envCore + envGlow) * distFade * outMask * FAN_INT * topSafe * active;
+    vec3 fanCol = spec * fanEnergy;
+
+    vec3 totalLight = beamCol * beamVal + flareCol * flareVal + bokehCol + crtCol + fanCol;
+    vec3 mapped = 1.0 - exp(-totalLight * mix(1.25, 1.35, night));
+
+    if (night > 0.5) {
+      float aNight = clamp(max(max(mapped.r, mapped.g), mapped.b) * 1.15, 0.0, 1.0);
+      col = mapped;
+      alpha = max(alpha, aNight);
+    } else {
+      float fanLum = clamp(
+        (envCore * 0.95 + envGlow * 0.4) * distFade * outMask * topSafe * active * DAY_ALPHA,
+        0.0,
+        0.92
+      );
+      float beamLum = clamp((beamVal * 0.92 + flareVal * 0.85) * 0.95, 0.0, 0.96);
+      float aDay = clamp(max(max(fanLum, beamLum), max(crtA * 0.72, bokehA)), 0.0, 0.96);
+      float luma = dot(mapped, vec3(0.299, 0.587, 0.114));
+      col = clamp(mix(vec3(luma), mapped, 1.22), 0.0, 1.0);
+      alpha = max(alpha, aDay);
+    }
+  }
+
+  gl_FragColor = vec4(col * alpha, alpha);
+}`
+
+function compileShader(
+  gl: WebGLRenderingContext,
+  type: number,
+  source: string,
+): WebGLShader | null {
+  const shader = gl.createShader(type)
+  if (!shader) return null
+  gl.shaderSource(shader, source)
+  gl.compileShader(shader)
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader)
+    return null
+  }
+  return shader
+}
+
+export function createPrismRenderer(
+  canvas: HTMLCanvasElement,
+  onLost: () => void,
+): PrismRenderer | null {
+  const gl = canvas.getContext('webgl', {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+  })
+  if (!gl) return null
+
+  const vert = compileShader(gl, gl.VERTEX_SHADER, VERTEX)
+  const frag = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT)
+  const program = gl.createProgram()
+  if (!vert || !frag || !program) {
+    if (vert) gl.deleteShader(vert)
+    if (frag) gl.deleteShader(frag)
+    if (program) gl.deleteProgram(program)
+    return null
+  }
+  gl.attachShader(program, vert)
+  gl.attachShader(program, frag)
+  gl.bindAttribLocation(program, 0, 'a_pos')
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteShader(vert)
+    gl.deleteShader(frag)
+    gl.deleteProgram(program)
+    return null
+  }
+
+  const buffer = gl.createBuffer()
+  if (!buffer) {
+    gl.deleteShader(vert)
+    gl.deleteShader(frag)
+    gl.deleteProgram(program)
+    return null
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+    gl.STATIC_DRAW,
+  )
+  gl.useProgram(program)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  gl.clearColor(0, 0, 0, 0)
+
+  const uArtMap = gl.getUniformLocation(program, 'u_artMap')
+  const uEntryExit = gl.getUniformLocation(program, 'u_entryExit')
+  const uDirs = gl.getUniformLocation(program, 'u_dirs')
+  const uState = gl.getUniformLocation(program, 'u_state')
+  const uEnv = gl.getUniformLocation(program, 'u_env')
+
+  const lost = (event: Event) => {
+    event.preventDefault()
+    onLost()
+  }
+  canvas.addEventListener('webglcontextlost', lost)
+
+  return {
+    resize(cssWidth, cssHeight, dpr) {
+      const width = Math.max(1, Math.round(cssWidth * dpr))
+      const height = Math.max(1, Math.round(cssHeight * dpr))
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+        gl.viewport(0, 0, width, height)
+      }
+    },
+    clear() {
+      if (gl.isContextLost()) return
+      gl.clear(gl.COLOR_BUFFER_BIT)
+    },
+    draw(frame) {
+      if (gl.isContextLost()) return
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      if (frame.active <= 0.001 && frame.hover <= 0.001) return
+      gl.uniform4f(
+        uArtMap,
+        frame.mapping.originX,
+        frame.mapping.originY,
+        frame.mapping.scaleX * frame.cssWidth,
+        frame.mapping.scaleY * frame.cssHeight,
+      )
+      gl.uniform4f(
+        uEntryExit,
+        frame.optics.entry.x,
+        frame.optics.entry.y,
+        frame.optics.exit.x,
+        frame.optics.exit.y,
+      )
+      gl.uniform4f(
+        uDirs,
+        frame.optics.dirIn.x,
+        frame.optics.dirIn.y,
+        frame.optics.dirOut.x,
+        frame.optics.dirOut.y,
+      )
+      gl.uniform4f(
+        uState,
+        frame.pointer.x,
+        frame.pointer.y,
+        frame.active,
+        frame.hover,
+      )
+      gl.uniform2f(uEnv, frame.time, frame.night ? 1 : 0)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    },
+    destroy() {
+      canvas.removeEventListener('webglcontextlost', lost)
+      gl.deleteBuffer(buffer)
+      gl.deleteShader(vert)
+      gl.deleteShader(frag)
+      gl.deleteProgram(program)
+    },
+  }
+}

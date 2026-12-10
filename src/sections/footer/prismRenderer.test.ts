@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { CASING, CRT } from './prismLogic'
+import { FRAGMENT, VERTEX, createPrismRenderer } from './prismRenderer'
+
+describe('prism WebGL1 shaders', () => {
+  it('guards fragment float precision and uses the spectral dispersion curve', () => {
+    expect(FRAGMENT).toContain('#ifdef GL_FRAGMENT_PRECISION_HIGH')
+    expect(FRAGMENT).toContain('spectral_zucconi6')
+    expect(FRAGMENT).toContain('u_artMap')
+  })
+
+  it('keeps casing and CRT geometry in sync with prismLogic', () => {
+    expect(FRAGMENT).toContain(
+      `vec2(${CASING.cx.toFixed(1)}, ${CASING.cy.toFixed(1)})`,
+    )
+    expect(FRAGMENT).toContain(
+      `vec2(${CASING.hx.toFixed(1)}, ${CASING.hy.toFixed(1)})`,
+    )
+    expect(FRAGMENT).toContain(
+      `vec2(${CRT.cx.toFixed(1)}, ${CRT.cy.toFixed(1)})`,
+    )
+    expect(FRAGMENT).toContain(
+      `vec2(${CRT.hx.toFixed(1)}, ${CRT.hy.toFixed(1)})`,
+    )
+  })
+
+  it('keeps vertex uniforms out of the fragment shader', () => {
+    const names = [...VERTEX.matchAll(/uniform\s+\w+\s+(\w+)/g)].map(
+      (m) => m[1],
+    )
+    for (const name of names) {
+      expect(FRAGMENT).not.toMatch(
+        new RegExp(String.raw`uniform\s+\w+\s+${name}\b`),
+      )
+    }
+  })
+
+  it('keeps fragment uniforms within WebGL1 guaranteed minimum (16 vectors)', () => {
+    const uniforms = [...FRAGMENT.matchAll(/uniform\s+\w+\s+(\w+)/g)]
+    expect(uniforms.length).toBeLessThanOrEqual(16)
+  })
+})
+
+describe('createPrismRenderer fallback', () => {
+  it('returns null cleanly when WebGL context creation fails', () => {
+    const fakeCanvas = {
+      getContext: () => null,
+    } as unknown as HTMLCanvasElement
+    expect(createPrismRenderer(fakeCanvas, () => {})).toBeNull()
+  })
+})
