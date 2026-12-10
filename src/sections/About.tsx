@@ -11,6 +11,7 @@ const KOI = (Array.isArray(koiMeta) ? koiMeta : [koiMeta]).toSorted(
   (a, b) => a.width - b.width,
 )
 const KOI_SRCSET = KOI.map((v) => `${v.src} ${v.width}w`).join(', ')
+const KOI_LARGEST = KOI[KOI.length - 1]
 // Column widths: ~38% of the 1152px container on desktop, ≤320px on phones.
 const KOI_SIZES =
   '(min-width: 1152px) 420px, (min-width: 768px) 36vw, min(68vw, 320px)'
@@ -25,15 +26,15 @@ export function About() {
   return (
     <Section id="about" className="sky-about">
       <div className="grid items-center gap-7 md:grid-cols-[38%_1fr] md:gap-[6%]">
-        <Reveal className="w-[68%] max-w-[320px] md:w-full md:max-w-none">
-          <div className="relative -rotate-[1.6deg] bg-[#f2ead8] shadow-[0_14px_30px_-12px_rgb(30_50_30/0.35),0_2px_6px_rgb(30_50_30/0.08)]">
+        <Reveal className="mx-auto w-[68%] max-w-[320px] md:mx-0 md:w-full md:max-w-none">
+          <div className="relative -rotate-[1.6deg] bg-[#f2ead8] shadow-[0_14px_30px_-12px_rgb(21_38_74/0.28),0_2px_6px_rgb(21_38_74/0.08)] night:shadow-[0_14px_32px_-12px_rgb(4_16_34/0.6),0_2px_6px_rgb(4_16_34/0.25)]">
             <PondLayer>
               <img
                 src={KOI[1]?.src ?? KOI[0].src}
                 srcSet={KOI_SRCSET}
                 sizes={KOI_SIZES}
-                width={1200}
-                height={1599}
+                width={KOI_LARGEST.width}
+                height={KOI_LARGEST.height}
                 alt={ABOUT.imageAlt}
                 loading="lazy"
                 decoding="async"
@@ -59,7 +60,7 @@ export function About() {
             {aboutFacts(PROFILE).map((fact) => (
               <li
                 key={fact}
-                className="rounded-full bg-haze px-3 py-1.5 text-[13px] text-sky-deep"
+                className="rounded-full border border-sky-light/35 bg-paper/75 px-3 py-1.5 text-[13px] text-sky-deep night:border-night-line/20 night:bg-night-chip"
               >
                 {fact}
               </li>

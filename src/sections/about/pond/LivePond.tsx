@@ -1,5 +1,4 @@
-import { Pause, Play } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import bodyMeta0 from '../../../assets/about/koi-body-0.webp?w=260;390&format=webp&quality=80&as=metadata'
 import bodyMeta1 from '../../../assets/about/koi-body-1.webp?w=260;390&format=webp&quality=80&as=metadata'
 import bodyMeta2 from '../../../assets/about/koi-body-2.webp?w=260;390&format=webp&quality=80&as=metadata'
@@ -71,14 +70,13 @@ declare global {
     __pond?: {
       fishes: Fish[]
       ripples: Ripple[]
-      paused: () => boolean
       frames: () => number
     }
   }
 }
 
 /**
- * The living koi pond: a WebGL canvas over the About painting, with a pause button.
+ * The living koi pond: a WebGL canvas over the About painting.
  * See docs/superpowers/specs/2026-11-23-about-pond-design.md.
  */
 export default function LivePond({
@@ -87,8 +85,6 @@ export default function LivePond({
   running = true,
 }: LivePondProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [paused, setPaused] = useState(false)
-  const pausedRef = useRef(paused)
   const runningRef = useRef(running)
   const wake = useRef<() => void>(() => {})
   const pond = useRef<{
@@ -98,10 +94,9 @@ export default function LivePond({
   } | null>(null)
 
   useEffect(() => {
-    pausedRef.current = paused
     runningRef.current = running
     wake.current()
-  }, [paused, running])
+  }, [running])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -121,7 +116,6 @@ export default function LivePond({
       window.__pond = {
         fishes,
         ripples,
-        paused: () => pausedRef.current,
         frames: () => frames,
       }
     }
@@ -151,10 +145,9 @@ export default function LivePond({
       frames++
       schedule()
     }
-    // Runs only while on screen, with the tab visible, not paused and not fading out.
+    // Runs only while on screen, with the tab visible and not fading out.
     const schedule = () => {
-      const go =
-        onScreen && !document.hidden && !pausedRef.current && runningRef.current
+      const go = onScreen && !document.hidden && runningRef.current
       if (go && !frame) frame = requestAnimationFrame(tick)
       if (!go) {
         if (frame) cancelAnimationFrame(frame)
@@ -170,7 +163,9 @@ export default function LivePond({
       renderer?.draw(fishes, ripples, time % WATER_CLOCK)
     }
     const resizer = new ResizeObserver(size)
-    const watcher = new IntersectionObserver(([entry]) => {
+    const watcher = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      if (!entry) return
       onScreen = entry.isIntersecting
       schedule()
     })
@@ -238,47 +233,31 @@ export default function LivePond({
   }
   const startle = (at: { x: number; y: number }, everyone = false) => {
     const current = pond.current
-    if (!current || pausedRef.current || !runningRef.current) return
+    if (!current || !runningRef.current) return
     poke(current.fishes, at, everyone)
     addRipple(current.ripples, { at, age: 0 }, current.slots)
   }
 
   return (
-    <>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={ABOUT.pondLabel}
-        tabIndex={0}
-        className="absolute inset-0 block size-full touch-manipulation select-none"
-        onClick={(event) => startle(toPondPoint(event))}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return
-          event.preventDefault()
-          startle({ x: POND_VIEW.w / 2, y: 800 }, true)
-        }}
-        onPointerMove={(event) => {
-          if (event.pointerType !== 'mouse' || !pond.current) return
-          const over =
-            !pausedRef.current &&
-            !!hitFish(pond.current.fishes, toPondPoint(event))
-          event.currentTarget.style.cursor = over ? 'pointer' : ''
-        }}
-      />
-      <button
-        type="button"
-        aria-pressed={paused}
-        aria-label="Pause the pond"
-        title={paused ? 'Play the pond' : 'Pause the pond'}
-        onClick={() => setPaused((p) => !p)}
-        className="absolute right-[2.5%] bottom-[2%] flex size-9 cursor-pointer items-center justify-center rounded-full bg-cream/90 text-ink shadow-[0_1px_4px_rgb(30_50_30/0.25)] hover:bg-cream"
-      >
-        {paused ? (
-          <Play aria-hidden="true" size={16} />
-        ) : (
-          <Pause aria-hidden="true" size={16} />
-        )}
-      </button>
-    </>
+    <canvas
+      ref={canvasRef}
+      role="img"
+      aria-label={ABOUT.pondLabel}
+      tabIndex={0}
+      className="absolute inset-0 block size-full touch-manipulation select-none"
+      onClick={(event) => startle(toPondPoint(event))}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        startle({ x: POND_VIEW.w / 2, y: 800 }, true)
+      }}
+      onPointerMove={(event) => {
+        if (event.pointerType !== 'mouse' || !pond.current) return
+        const over =
+          runningRef.current &&
+          !!hitFish(pond.current.fishes, toPondPoint(event))
+        event.currentTarget.style.cursor = over ? 'pointer' : ''
+      }}
+    />
   )
 }

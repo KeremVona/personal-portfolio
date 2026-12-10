@@ -162,13 +162,7 @@ function startle(fish: Fish, at: Point, leave: boolean) {
  * A click at a point: the fish under it leaves; fish within reach (or all of them,
  * for the keyboard) dart away but stay. Fish not simply swimming ignore it.
  */
-export function poke(
-  fishes: readonly Fish[],
-  at: Point,
-  everyone = false,
-  random: () => number = Math.random,
-) {
-  void random
+export function poke(fishes: readonly Fish[], at: Point, everyone = false) {
   const hit = hitFish(fishes, at)
   for (const fish of fishes) {
     if (fish.mode !== 'swim') continue

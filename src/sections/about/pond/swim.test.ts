@@ -52,7 +52,7 @@ describe('bend stays within limits', () => {
     let worstStartle = 0
     run(fishes, 60, random, (time) => {
       if (time - lastStartle >= 3) {
-        poke(fishes, { x: 600, y: 800 }, true, random)
+        poke(fishes, { x: 600, y: 800 }, true)
         lastStartle = time
       }
       for (const fish of fishes) {
@@ -79,7 +79,7 @@ describe('fish stay in the pond', () => {
     let lastStartle = -Infinity
     run(fishes, 60, random, (time) => {
       if (time - lastStartle >= 1) {
-        poke(fishes, { x: 600, y: 800 }, true, random)
+        poke(fishes, { x: 600, y: 800 }, true)
         lastStartle = time
       }
       for (const { head, mode } of fishes) {
@@ -111,7 +111,7 @@ describe('a clicked fish leaves and comes back', () => {
     const random = seeded(3)
     const fishes = pond(random)
     const fish = fishes[0]
-    poke(fishes, fish.line[10], false, random)
+    poke(fishes, fish.line[10], false)
     expect(fish.mode).toBe('leave')
     const seen: string[] = []
     let awayAt = Infinity
@@ -140,7 +140,7 @@ describe('only fish within reach dart', () => {
     )
     expect(far.length).toBeGreaterThan(0)
     const before = far.map((f) => f.thrust)
-    poke(fishes, at, false, random)
+    poke(fishes, at, false)
     far.forEach((f, i) => {
       expect(f.mode).toBe('swim')
       expect(f.thrust).toBe(before[i])
@@ -153,13 +153,13 @@ describe('a fish that is away ignores clicks', () => {
     const random = seeded(9)
     const fishes = pond(random)
     const fish = fishes[1]
-    poke(fishes, fish.line[10], false, random)
+    poke(fishes, fish.line[10], false)
     run(fishes, 4, random)
     expect(fish.mode).toBe('away')
     const where = { ...fish.head }
     const state = JSON.stringify(fish)
     expect(hitFish(fishes, where)).not.toBe(fish)
-    poke(fishes, where, false, random)
+    poke(fishes, where, false)
     expect(JSON.stringify(fish)).toBe(state)
   })
 })
@@ -199,7 +199,7 @@ describe('clicks only land on fish that are simply swimming', () => {
     const random = seeded(13)
     const fishes = pond(random)
     const fleeing = fishes[0]
-    poke(fishes, fleeing.line[10], false, random)
+    poke(fishes, fleeing.line[10], false)
     expect(fleeing.mode).toBe('leave')
     expect(hitFish(fishes, fleeing.line[10])).not.toBe(fleeing)
   })

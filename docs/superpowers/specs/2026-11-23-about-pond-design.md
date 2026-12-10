@@ -47,8 +47,7 @@ The About painting becomes a small living pond. The koi in Kerem's watercolour s
 - The pond is focusable. Enter or Space startles every fish at once, from the centre. It has the site's normal focus ring.
 
 **Pause**
-- A small round pause/play button sits in a corner of the painting, so anyone can stop the motion. WCAG 2.2.2 requires this for motion that runs for more than 5 seconds next to other content.
-- When paused, the fish stop where they are.
+- *(Updated 2026-12-11)* The manual pause/play button was removed at Kerem's request so the painting stays clean. Reduced motion (`prefers-reduced-motion: reduce`), scrolling off screen, and hiding the tab continue to stop or pause the pond automatically.
 
 **Reduced motion, no WebGL or JavaScript failures**
 - The current painting (`koi.webp`) shows exactly as it does today. Nothing moves and there is no pause button.
