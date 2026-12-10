@@ -76,6 +76,30 @@ describe('computeArtMapping and coordinate transforms', () => {
     expect(centre.y).toBeCloseTo(ART_SIZE.h / 2, 1)
   })
 
+  it('maps the 501px wide boundary where 900px art overflows left and right cleanly', () => {
+    const footerRect = { left: 0, top: 0, width: 501, height: 860 }
+    // At 501px, --art-w = max(501px, 900px) = 900px centred -> left = -199.5, height = 506.37
+    const artH = (900 * ART_SIZE.h) / ART_SIZE.w
+    const artRect = { left: -199.5, top: 353.63, width: 900, height: artH }
+    const mapping = computeArtMapping(footerRect, artRect)
+    expect(mapping).not.toBeNull()
+    if (!mapping) return
+
+    // Viewport horizontal centre (250.5) maps to art horizontal centre (1365)
+    const centre = clientToArt(
+      { x: 250.5, y: 353.63 + artH / 2 },
+      footerRect,
+      mapping,
+    )
+    expect(centre.x).toBeCloseTo(ART_SIZE.w / 2, 1)
+    expect(centre.y).toBeCloseTo(ART_SIZE.h / 2, 1)
+    const box = computerBoxInFooter(mapping)
+    expect(box.left + box.width / 2).toBeCloseTo(
+      (CASING.cx / ART_SIZE.w) * 900 - 199.5,
+      1,
+    )
+  })
+
   it('places the computer hitbox centred in footer space for wide and phone crops', () => {
     const wideFooter = { left: 0, top: 0, width: 1440, height: 900 }
     const wideArt = { left: 0, top: 90, width: 1440, height: 810 }
@@ -172,7 +196,8 @@ describe('isNearComputer and computeOptics', () => {
 })
 
 describe('stepPrismState, isPrismAtRest and keyboardBeamPoint', () => {
-  it('snaps pointer when waking from calm, ramps up fast, and settles to exact zero on release', () => {
+  it('fires strikePulse on wake, cuts beam faster than phosphor afterglow on release, and settles cleanly', () => {
+    expect(PRISM_LOOK.dayAlpha).toBe(0.68)
     let state = createPrismState()
     const idleTarget = { active: false, hover: false, pointer: state.pointer }
     expect(isPrismAtRest(state, idleTarget)).toBe(true)
@@ -182,40 +207,54 @@ describe('stepPrismState, isPrismAtRest and keyboardBeamPoint', () => {
       hover: false,
       pointer: { x: 420, y: 610 },
     }
-    // First frame waking from calm snaps pointer immediately instead of sweeping from old spot
+    // First frame waking from calm snaps pointer immediately and triggers strikePulse
     state = stepPrismState(state, holdTarget, 1 / 60)
     expect(state.pointer).toEqual({ x: 420, y: 610 })
+    expect(state.strikePulse).toBeGreaterThan(0.75)
 
-    // Reaches >0.7 intensity within ~0.15s
+    // Reaches strong beam & glow within ~0.15s while strikePulse decays
     for (let i = 0; i < 8; i++)
       state = stepPrismState(state, holdTarget, 1 / 60)
-    expect(state.active).toBeGreaterThan(0.7)
+    expect(state.beamActive).toBeGreaterThan(0.8)
+    expect(state.glowActive).toBeGreaterThan(0.65)
+    expect(state.strikePulse).toBeLessThan(0.55)
 
-    // Release fades smoothly and settles to exact 0 within 1.6s
+    // Hold long enough for strikePulse to finish cleanly
+    for (let i = 0; i < 90; i++)
+      state = stepPrismState(state, holdTarget, 1 / 60)
+    expect(state.strikePulse).toBe(0)
+
+    // Release: white beam drops quickly while CRT/rainbow glow lingers like phosphor
     const releaseTarget = {
       active: false,
       hover: false,
       pointer: holdTarget.pointer,
     }
-    for (let i = 0; i < 20; i++)
+    for (let i = 0; i < 14; i++)
       state = stepPrismState(state, releaseTarget, 1 / 60)
-    expect(state.active).toBeGreaterThan(0.05)
-    expect(state.active).toBeLessThan(0.35)
+    expect(state.beamActive).toBeLessThan(0.2)
+    expect(state.glowActive).toBeGreaterThan(state.beamActive + 0.25)
+    expect(isPrismSettled(state, releaseTarget)).toBe(false)
 
-    for (let i = 0; i < 100; i++)
+    // Within 2.4s all envelopes reach exact 0 and sleep
+    for (let i = 0; i < 140; i++)
       state = stepPrismState(state, releaseTarget, 1 / 60)
-    expect(state.active).toBe(0)
+    expect(state.beamActive).toBe(0)
+    expect(state.glowActive).toBe(0)
+    expect(state.strikePulse).toBe(0)
     expect(isPrismAtRest(state, releaseTarget)).toBe(true)
+    expect(isPrismSettled(state, releaseTarget)).toBe(true)
   })
 
-  it('clamps negative and huge dt safely', () => {
+  it('clamps negative, NaN and huge dt safely', () => {
     const start = createPrismState()
     const target = { active: true, hover: true, pointer: { x: 600, y: 700 } }
-    const neg = stepPrismState(start, target, -1)
-    expect(neg.active).toBe(0)
+    expect(stepPrismState(start, target, -1).beamActive).toBe(0)
+    expect(stepPrismState(start, target, Number.NaN)).toBe(start)
+    expect(stepPrismState(start, target, Number.POSITIVE_INFINITY)).toBe(start)
     const huge = stepPrismState(start, target, 10)
-    expect(huge.active).toBeGreaterThan(0)
-    expect(huge.active).toBeLessThan(0.6)
+    expect(huge.beamActive).toBeGreaterThan(0)
+    expect(huge.beamActive).toBeLessThan(0.7)
   })
 
   it('keyboardBeamPoint traces finite points outside the casing over time', () => {
@@ -267,9 +306,17 @@ describe('review fixes: interaction release, idle sleep, cursor and multi-touch'
     expect(cleared.touchPointerId).toBeNull()
     expect(cleared.hover).toBe(false)
 
-    const liveState = { active: 0.9, hover: 0.8, pointer: { x: 500, y: 500 } }
+    const liveState = {
+      beamActive: 0.9,
+      glowActive: 0.95,
+      strikePulse: 0.4,
+      hover: 0.8,
+      pointer: { x: 500, y: 500 },
+    }
     const reset = resetPrismState(liveState)
-    expect(reset.active).toBe(0)
+    expect(reset.beamActive).toBe(0)
+    expect(reset.glowActive).toBe(0)
+    expect(reset.strikePulse).toBe(0)
     expect(reset.hover).toBe(0)
   })
 
@@ -287,7 +334,13 @@ describe('review fixes: interaction release, idle sleep, cursor and multi-touch'
 
   it('lets rAF sleep once stationary hover converges while keeping hover rendered (Important #3)', () => {
     const ptr = { x: CRT.cx + 20, y: CRT.cy }
-    let state = { active: 0, hover: 0, pointer: ptr }
+    let state = {
+      beamActive: 0,
+      glowActive: 0,
+      strikePulse: 0,
+      hover: 0,
+      pointer: ptr,
+    }
     const hoverTarget = { active: false, hover: true, pointer: ptr }
     expect(isPrismSettled(state, hoverTarget)).toBe(false)
     for (let i = 0; i < 90; i++)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canCopy } from './footerLogic'
+import { canCopy, nextPrismPhase } from './footerLogic'
 
 describe('canCopy', () => {
   it('needs a clipboard with writeText', () => {
@@ -7,5 +7,18 @@ describe('canCopy', () => {
     expect(canCopy({ clipboard: {} })).toBe(false)
     expect(canCopy({})).toBe(false)
     expect(canCopy(undefined)).toBe(false)
+  })
+})
+
+describe('nextPrismPhase', () => {
+  it('handles live prefers-reduced-motion transitions including rapid toggle during leaving', () => {
+    expect(nextPrismPhase('shown', true, true, false)).toBe('leaving')
+    expect(nextPrismPhase('loading', true, true, false)).toBe('off')
+    // Toggling reduce OFF again within the 400ms fade recovers straight to 'shown'
+    expect(nextPrismPhase('leaving', false, true, false)).toBe('shown')
+    // Toggling reduce OFF from 'off' only resumes when IntersectionObserver exists and WebGL didn't fail
+    expect(nextPrismPhase('off', false, true, false)).toBe('waiting')
+    expect(nextPrismPhase('off', false, false, false)).toBe('off')
+    expect(nextPrismPhase('off', false, true, true)).toBe('off')
   })
 })

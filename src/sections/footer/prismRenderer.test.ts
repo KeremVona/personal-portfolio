@@ -44,13 +44,39 @@ describe('prism WebGL1 shaders', () => {
     expect(FRAGMENT).toContain('vec3 pure = totalLight / max(peak, 0.0001);')
     expect(FRAGMENT).not.toContain('gl_FragColor = vec4(col * alpha, alpha);')
   })
+
+  it('includes illuminated dust motes, sharp CRT bevel caustics, airy Day grass blending, and pow(0,y) guards', () => {
+    expect(FRAGMENT).toContain('moteLayer(')
+    expect(FRAGMENT).toContain('sharpRim')
+    expect(FRAGMENT).toContain('grassSoft')
+    expect(FRAGMENT).toContain('pow(max(abs(v), 0.0001), 2.35)')
+    expect(FRAGMENT).not.toMatch(/pow\s*\(\s*abs\s*\(/)
+  })
 })
 
-describe('createPrismRenderer fallback', () => {
+describe('createPrismRenderer context and fallback', () => {
   it('returns null cleanly when WebGL context creation fails', () => {
     const fakeCanvas = {
       getContext: () => null,
     } as unknown as HTMLCanvasElement
     expect(createPrismRenderer(fakeCanvas, () => {})).toBeNull()
+  })
+
+  it('requests a lean WebGL1 context without unused MSAA or depth/stencil buffers', () => {
+    let seenOpts: WebGLContextAttributes | undefined
+    const fakeCanvas = {
+      getContext: (_id: string, opts?: WebGLContextAttributes) => {
+        seenOpts = opts
+        return null
+      },
+    } as unknown as HTMLCanvasElement
+    createPrismRenderer(fakeCanvas, () => {})
+    expect(seenOpts).toEqual({
+      alpha: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      premultipliedAlpha: true,
+    })
   })
 })

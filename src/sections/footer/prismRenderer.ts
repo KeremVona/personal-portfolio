@@ -1,9 +1,10 @@
 /**
  * Draws the footer computer prism with WebGL1 in a single full-quad fragment pass:
- * subtle CRT hover sheen, soft white incident light shaft, impact flare + drifting
- * bokeh discs, internal CRT chromatic caustics/bloom, and a Snell-deflected
- * spectral_zucconi6 iridescent rainbow fan tuned for both Night (screen) and Day
- * (saturated alpha). Zero runtime dependencies.
+ * subtle CRT hover sheen + outer casing rim catchlight, soft white incident light
+ * shaft, strike-pulsed impact flare + drifting bokeh discs, internal CRT chromatic
+ * caustics/bevel arcs/scanlines, Snell-deflected spectral_zucconi6 iridescent
+ * rainbow fan (with phosphor afterglow), and illuminated drifting dust motes.
+ * Tuned separately for Night (screen) and Day (airy sunlit alpha).
  * See docs/superpowers/specs/2026-12-10-footer-prism-design.md.
  */
 import {
@@ -21,7 +22,9 @@ export interface PrismFrame {
   mapping: ArtMapping
   optics: PrismOptics
   pointer: Point
-  active: number
+  beamActive: number
+  glowActive: number
+  strikePulse: number
   hover: number
   time: number
   night: boolean
@@ -58,8 +61,8 @@ varying vec2 v_uv;
 uniform vec4 u_artMap;    // originX, originY, scaleX * cssWidth, scaleY * cssHeight
 uniform vec4 u_entryExit; // entry.x, entry.y, exit.x, exit.y
 uniform vec4 u_dirs;      // dirIn.x, dirIn.y, dirOut.x, dirOut.y
-uniform vec4 u_state;     // pointer.x, pointer.y, active, hover
-uniform vec2 u_env;       // time, night (1.0 night, 0.0 day)
+uniform vec4 u_state;     // pointer.x, pointer.y, beamActive, glowActive
+uniform vec4 u_env;       // hover, strikePulse, time, night (1.0 night, 0.0 day)
 
 const vec2 CASING_C = vec2(${f(CASING.cx)}, ${f(CASING.cy)});
 const vec2 CASING_H = vec2(${f(CASING.hx)}, ${f(CASING.hy)});
@@ -108,6 +111,32 @@ float segProj(vec2 p, vec2 a, vec2 b) {
   return clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
 }
 
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+// Drifting, gently twinkling dust/seed motes; caller masks strictly to active light.
+float moteLayer(vec2 p, float cellSize, float t, vec2 driftVel) {
+  vec2 q = p + driftVel * t;
+  vec2 id = floor(q / cellSize);
+  vec2 local = q - id * cellSize;
+  vec2 rnd = hash22(id);
+  if (rnd.x < 0.35) return 0.0;
+  vec2 jitter = (0.18 + 0.64 * rnd) * cellSize;
+  jitter += vec2(
+    sin(t * (0.55 + rnd.y * 0.6) + rnd.x * 19.0),
+    cos(t * (0.48 + rnd.x * 0.5) + rnd.y * 23.0)
+  ) * (cellSize * 0.11);
+  float d = length(local - jitter);
+  float rad = 1.3 + rnd.y * 2.1;
+  float sparkle = 0.5 + 0.5 * sin(t * (1.4 + rnd.x * 2.2) + rnd.y * 31.0);
+  float core = smoothstep(rad + 2.4, rad * 0.2, d);
+  float soft = exp(-d / (rad * 2.6)) * 0.38;
+  return (core + soft) * (0.45 + 0.55 * sparkle);
+}
+
 void main() {
   vec2 p = vec2(
     u_artMap.x + v_uv.x * u_artMap.z,
@@ -119,10 +148,12 @@ void main() {
   vec2 dirIn = u_dirs.xy;
   vec2 dirOut = u_dirs.zw;
   vec2 pointer = u_state.xy;
-  float active = u_state.z;
-  float hover = u_state.w;
-  float time = u_env.x;
-  float night = u_env.y;
+  float beamAct = u_state.z;
+  float glowAct = u_state.w;
+  float hover = u_env.x;
+  float pulse = u_env.y;
+  float time = u_env.z;
+  float night = u_env.w;
 
   float dCasing = sdRoundedBox(p - CASING_C, CASING_H, CASING_R);
   float dCrt = sdRoundedBox(p - CRT_C, CRT_H, CRT_R);
@@ -141,14 +172,12 @@ void main() {
       spectral_zucconi6(clamp(0.5 + diag * 0.55, 0.0, 1.0)),
       0.42
     );
-    float hoverFade = hover * (1.0 - active * 0.7);
+    float hoverFade = hover * (1.0 - max(beamAct, glowAct) * 0.7);
     if (insideCrt > 0.001) {
       float sheen = exp(-diag * diag * 10.0) * 0.28 + exp(-diag * diag * 42.0) * 0.22;
       float crtRim = smoothstep(-18.0, -1.0, dCrt) * insideCrt;
       totalLight += hintCol * (sheen + crtRim * 0.3) * hoverFade;
     }
-    // Whisper-soft outer casing rim halo leaning toward the hovered side so the
-    // cue reads clearly against the sky instead of disappearing into bright CRT bars.
     float outerRim = exp(-max(dCasing, 0.0) / 26.0) * smoothstep(-10.0, 2.0, dCasing);
     vec2 toPtr = pointer - CASING_C;
     vec2 ptrDir = toPtr / max(length(toPtr), 1.0);
@@ -159,7 +188,7 @@ void main() {
     totalLight += rimCol * outerRim * sideBias * 0.28 * hoverFade;
   }
 
-  if (active > 0.001) {
+  if (beamAct > 0.001 || glowAct > 0.001) {
     // 2. Soft atmospheric white incident beam stopping cleanly at the casing edge.
     vec2 backDir = -dirIn;
     vec2 perpIn = vec2(-dirIn.y, dirIn.x);
@@ -170,21 +199,24 @@ void main() {
     float core = exp(-dIn * dIn / (BEAM_CORE * BEAM_CORE * 2.0));
     float mid = exp(-dIn / (BEAM_CORE * 3.8)) * 0.42;
     float halo = exp(-dIn / BEAM_HALO) * 0.22 * exp(-max(tIn, 0.0) / 560.0);
-    float beamVal = (core + mid + halo) * inMask * longFade * BEAM_INT * active;
+    float beamVal =
+      (core + mid + halo) * inMask * longFade * BEAM_INT * beamAct * (1.0 + pulse * 0.25);
     vec3 beamCol = mix(vec3(0.96, 0.98, 1.0), vec3(1.0, 0.99, 0.96), 0.35);
 
-    // 3. Impact lens flare, anamorphic streak and drifting bokeh discs.
+    // 3. Impact lens flare, anamorphic streak (surging on initial strike) and drifting bokeh.
     vec2 toEntry = p - entry;
     float rEntry = length(toEntry);
-    float flareCore = exp(-rEntry * rEntry / pow(20.0 * FLARE_SZ, 2.0)) * 1.15;
-    float flareHalo = exp(-rEntry / (88.0 * FLARE_SZ)) * 0.42;
+    float flareScale = FLARE_SZ * (1.0 + pulse * 0.32);
+    float flareCoreR = 20.0 * flareScale;
+    float flareCore = exp(-(rEntry * rEntry) / (flareCoreR * flareCoreR)) * (1.15 + pulse * 0.55);
+    float flareHalo = exp(-rEntry / (88.0 * flareScale)) * (0.42 + pulse * 0.22);
     float streakAlong = abs(dot(toEntry, perpIn));
     float streakAcross = abs(dot(toEntry, dirIn));
     float streak =
-      exp(-streakAlong / (125.0 * FLARE_SZ)) *
-      exp(-streakAcross / (5.5 * FLARE_SZ)) *
-      0.55;
-    float flareVal = (flareCore + flareHalo + streak) * active * mix(0.85, 1.0, night);
+      exp(-streakAlong / (125.0 * flareScale)) *
+      exp(-streakAcross / (5.5 * flareScale)) *
+      (0.55 + pulse * 0.65);
+    float flareVal = (flareCore + flareHalo + streak) * beamAct * mix(0.85, 1.0, night);
     vec3 flareCol = vec3(1.0, 0.98, 0.95);
 
     vec3 bokehCol = vec3(0.0);
@@ -203,13 +235,14 @@ void main() {
         smoothstep(rad + 6.0, rad - 8.0, br) *
         (0.45 + 0.55 * smoothstep(rad * 0.2, rad * 0.92, br));
       vec3 tint = spectral_zucconi6(fract(0.18 + fi * 0.24 + time * 0.02));
-      float bAmt = disc * 0.14 * BOKEH_STR * active * mix(0.45, 1.0, night);
+      float bAct = i < 2 ? beamAct : glowAct;
+      float bAmt = disc * 0.14 * BOKEH_STR * bAct * mix(0.45, 1.0, night);
       bokehCol += mix(vec3(1.0), tint, 0.72) * bAmt;
     }
 
-    // 4. Internal CRT glass refraction, bezel rainbow glints and screen bloom.
+    // 4. Internal CRT refraction, sharp bevel chromatic arcs, scanline grain and screen bloom.
     vec3 crtCol = vec3(0.0);
-    if (insideCrt > 0.001) {
+    if (insideCrt > 0.001 && glowAct > 0.001) {
       float hSeg = segProj(p, entry, exitPt);
       vec2 segVec = exitPt - entry;
       float segLen = max(length(segVec), 0.001);
@@ -217,8 +250,9 @@ void main() {
       vec2 segPerp = vec2(-segDir.y, segDir.x);
       float signedOff = dot(p - mix(entry, exitPt, hSeg), segPerp);
       float fanIntW = 14.0 + hSeg * 48.0;
-      float wlIn = clamp(signedOff / fanIntW * 0.5 + 0.5, 0.0, 1.0);
-      float beamInEnv = exp(-pow(abs(signedOff) / fanIntW, 2.0) * 1.8);
+      float uOff = signedOff / fanIntW;
+      float wlIn = clamp(uOff * 0.5 + 0.5, 0.0, 1.0);
+      float beamInEnv = exp(-(uOff * uOff) * 1.8);
       vec3 inSpec = mix(vec3(1.0), spectral_zucconi6(wlIn), smoothstep(0.05, 0.85, hSeg));
 
       float rimBand = smoothstep(-22.0, -1.0, dCrt);
@@ -229,12 +263,26 @@ void main() {
       vec3 rimSpec = spectral_zucconi6(clamp(0.15 + 0.7 * rimPhase, 0.0, 1.0));
       float crtCenterGlow = exp(-length((p - CRT_C) / CRT_H) * 1.15) * CRT_BLOOM;
 
+      // Sharp optical bevel refraction arcs hugging the curved CRT glass rim.
+      float rimD = (dCrt + 6.5) / 5.5;
+      float sharpRim = exp(-(rimD * rimD));
+      float entryArc = sharpRim * exp(-length(p - entry) / 120.0);
+      float exitArc = sharpRim * exp(-length(p - exitPt) / 135.0);
+      float exitTang = clamp(0.5 + dot(p - exitPt, vec2(-dirOut.y, dirOut.x)) / 150.0, 0.0, 1.0);
+      vec3 entryCol = mix(vec3(1.0, 0.99, 0.96), spectral_zucconi6(0.25 + 0.4 * rimPhase), 0.4);
+      vec3 exitCol = spectral_zucconi6(exitTang);
+      vec3 bevelCaustic =
+        entryCol * entryArc * (0.95 + pulse * 0.75) + exitCol * exitArc * 1.05;
+
+      float scan = 0.92 + 0.08 * sin(p.y * 0.95);
       crtCol =
-        (inSpec * beamInEnv * 0.48 * CRT_CAUSTIC +
+        ((inSpec * beamInEnv * 0.48 * CRT_CAUSTIC +
           rimSpec * rimGlint * 0.72 * CRT_CAUSTIC +
           mix(vec3(0.85, 0.93, 1.0), inSpec, 0.5) * crtCenterGlow * 0.45) *
+          scan +
+          bevelCaustic) *
         insideCrt *
-        active;
+        glowAct;
     }
 
     // 5. Refracted iridescent rainbow fan emerging from exitPt along dirOut.
@@ -253,19 +301,41 @@ void main() {
     vec3 spec = spectral_zucconi6(wlShift);
 
     float throat = exp(-max(along, 0.0) / 140.0);
-    spec = mix(spec, vec3(1.0, 0.99, 0.96), throat * 0.42);
+    spec = mix(spec, vec3(1.0, 0.99, 0.96), throat * (0.42 + pulse * 0.2));
     spec *= 1.0 + (irid - 0.45) * 0.34 * IRID_STR;
 
-    float envCore = exp(-pow(abs(v), 2.35) * 1.45);
+    float envCore = exp(-pow(max(abs(v), 0.0001), 2.35) * 1.45);
     float envGlow = exp(-abs(v) * 1.55) * 0.32 * mix(0.45, 1.0, night);
     float distFade = exp(-max(along, 0.0) / FAN_DECAY);
     // Keep contact copy in the upper sky legible even when aiming upward from the grass.
     float topSafe = mix(0.55, 1.0, smoothstep(140.0, 440.0, p.y));
+    // Soften Day rainbow slightly where it crosses the shadowed lower hilltop grass.
+    float grassSoft = night < 0.5
+      ? mix(0.58, 1.0, smoothstep(1440.0, 1120.0, p.y))
+      : 1.0;
 
-    float fanEnergy = (envCore + envGlow) * distFade * outMask * FAN_INT * topSafe * active;
+    float fanEnergy =
+      (envCore + envGlow) * distFade * outMask * FAN_INT * topSafe * grassSoft * glowAct;
     vec3 fanCol = spec * fanEnergy;
 
-    totalLight += beamCol * beamVal + flareCol * flareVal + bokehCol + crtCol + fanCol;
+    // 6. Illuminated drifting air motes, strictly masked to the active light cone.
+    vec3 moteCol = vec3(0.0);
+    float beamMoteMask = exp(-dIn / (BEAM_HALO * 1.25)) * inMask * longFade * beamAct;
+    float fanMoteMask = exp(-abs(v) * 1.15) * distFade * outMask * topSafe * glowAct;
+    float localLight = beamMoteMask + fanMoteMask;
+    if (localLight > 0.01) {
+      float m1 = moteLayer(p, 74.0, time, vec2(-9.5, -5.5));
+      float m2 = moteLayer(p + vec2(37.0, 19.0), 118.0, time, vec2(6.5, -8.0));
+      float motes = m1 * 0.72 + m2 * 0.58;
+      vec3 moteTint = mix(
+        vec3(1.0, 0.99, 0.95),
+        mix(spec, vec3(1.0), 0.35),
+        clamp(fanMoteMask / max(localLight, 0.001), 0.0, 1.0)
+      );
+      moteCol = moteTint * motes * localLight * mix(0.48, 0.78, night);
+    }
+
+    totalLight += beamCol * beamVal + flareCol * flareVal + bokehCol + crtCol + fanCol + moteCol;
   }
 
   float peak = max(totalLight.r, max(totalLight.g, totalLight.b));
@@ -281,12 +351,12 @@ void main() {
     gl_FragColor = vec4(mapped, aNight);
   } else {
     // Day uses normal alpha compositing: keep pure unpremultiplied hue separate from
-    // opacity so soft beam/rainbow edges feather brightly over blue sky with no dark fringe.
+    // opacity with a gentle sunlit lift so edges feather brightly with zero dark fringe.
     vec3 pure = totalLight / max(peak, 0.0001);
     float hotWhite = smoothstep(0.95, 2.4, peak);
-    vec3 dayColor = mix(pure, vec3(1.0), hotWhite * 0.72);
+    vec3 dayColor = mix(pure, vec3(1.0), clamp(hotWhite * 0.72 + 0.14, 0.0, 0.92));
     float luma = dot(dayColor, vec3(0.299, 0.587, 0.114));
-    dayColor = clamp(mix(vec3(luma), dayColor, 1.15), 0.0, 1.0);
+    dayColor = clamp(mix(vec3(luma), dayColor, 1.18), 0.0, 1.0);
     float aDay = clamp(
       (1.0 - exp(-peak * 1.05)) * mix(DAY_ALPHA, 0.96, hotWhite),
       0.0,
@@ -318,7 +388,9 @@ export function createPrismRenderer(
 ): PrismRenderer | null {
   const gl = canvas.getContext('webgl', {
     alpha: true,
-    antialias: true,
+    antialias: false,
+    depth: false,
+    stencil: false,
     premultipliedAlpha: true,
   })
   if (!gl) return null
@@ -380,7 +452,7 @@ export function createPrismRenderer(
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
         canvas.height = height
-        gl.viewport(0, 0, width, height)
+        gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
       }
     },
     clear() {
@@ -390,7 +462,13 @@ export function createPrismRenderer(
     draw(frame) {
       if (gl.isContextLost()) return
       gl.clear(gl.COLOR_BUFFER_BIT)
-      if (frame.active <= 0.001 && frame.hover <= 0.001) return
+      if (
+        frame.beamActive <= 0.001 &&
+        frame.glowActive <= 0.001 &&
+        frame.hover <= 0.001
+      ) {
+        return
+      }
       gl.uniform4f(
         uArtMap,
         frame.mapping.originX,
@@ -416,10 +494,16 @@ export function createPrismRenderer(
         uState,
         frame.pointer.x,
         frame.pointer.y,
-        frame.active,
-        frame.hover,
+        frame.beamActive,
+        frame.glowActive,
       )
-      gl.uniform2f(uEnv, frame.time, frame.night ? 1 : 0)
+      gl.uniform4f(
+        uEnv,
+        frame.hover,
+        frame.strikePulse,
+        frame.time,
+        frame.night ? 1 : 0,
+      )
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     },
     destroy() {

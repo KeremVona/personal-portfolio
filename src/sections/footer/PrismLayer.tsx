@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from 'react'
 import type { Theme } from '../../theme/themeLogic'
+import { nextPrismPhase, type PrismPhase } from './footerLogic'
 import type { LivePrismProps } from './LivePrism'
 import type { PrismCursor } from './prismLogic'
 
@@ -23,8 +24,6 @@ const LivePrism = lazy<ComponentType<LivePrismProps>>(() =>
 )
 
 const FADE_MS = 400
-
-type Phase = 'waiting' | 'loading' | 'shown' | 'leaving' | 'off'
 
 const reducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -48,7 +47,7 @@ export function PrismLayer({
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const failedRef = useRef(false)
-  const [phase, setPhase] = useState<Phase>(() =>
+  const [phase, setPhase] = useState<PrismPhase>(() =>
     'IntersectionObserver' in window && !reducedMotion() ? 'waiting' : 'off',
   )
 
@@ -76,11 +75,14 @@ export function PrismLayer({
     const query = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     if (!query) return
     const change = () => {
-      if (query.matches) {
-        setPhase((p) => (p === 'shown' ? 'leaving' : 'off'))
-      } else if (!failedRef.current) {
-        setPhase((p) => (p === 'off' ? 'waiting' : p))
-      }
+      setPhase((p) =>
+        nextPrismPhase(
+          p,
+          query.matches,
+          'IntersectionObserver' in window,
+          failedRef.current,
+        ),
+      )
     }
     query.addEventListener('change', change)
     return () => query.removeEventListener('change', change)

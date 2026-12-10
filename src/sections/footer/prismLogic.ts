@@ -40,7 +40,9 @@ export interface PrismOptics {
 }
 
 export interface PrismState {
-  active: number
+  beamActive: number
+  glowActive: number
+  strikePulse: number
   hover: number
   pointer: Point
 }
@@ -84,7 +86,7 @@ export const PRISM_LOOK = {
   fanIntensity: 0.96,
   iridStrength: 0.36,
   ior: 1.4,
-  dayAlpha: 0.76,
+  dayAlpha: 0.68,
 } as const
 
 /** Shader clock wraps every hour so medium-precision mobile GPUs keep full accuracy. */
@@ -93,8 +95,11 @@ export const PRISM_CLOCK_WRAP = 3600
 const MAX_DT = 0.05
 const SETTLE_EPS = 0.002
 const PHONE_ASPECT_THRESHOLD = 1.25
-const RATE_ENTER = 11.0
-const RATE_RELEASE = 5.2
+const RATE_BEAM_ENTER = 15.0
+const RATE_BEAM_RELEASE = 9.5
+const RATE_GLOW_ENTER = 10.5
+const RATE_GLOW_RELEASE = 3.2
+const RATE_STRIKE_DECAY = 6.5
 const RATE_HOVER = 8.5
 const RATE_POINTER = 18.0
 const DEFAULT_INCOMING_ANGLE = 0.16
@@ -259,7 +264,9 @@ export function computeOptics(
 
 export function createPrismState(): PrismState {
   return {
-    active: 0,
+    beamActive: 0,
+    glowActive: 0,
+    strikePulse: 0,
     hover: 0,
     pointer: { x: 560, y: 720 },
   }
@@ -275,33 +282,53 @@ export function stepPrismState(
   target: PrismTarget,
   rawDt: number,
 ): PrismState {
-  const dt = Math.max(0, Math.min(rawDt, MAX_DT))
-  if (dt === 0) return state
+  if (!Number.isFinite(rawDt) || rawDt <= 0) return state
+  const dt = Math.min(rawDt, MAX_DT)
 
   const targetAct = target.active ? 1 : 0
   const targetHov = target.hover ? 1 : 0
-  const active = approach(
-    state.active,
+  const beamActive = approach(
+    state.beamActive,
     targetAct,
-    target.active ? RATE_ENTER : RATE_RELEASE,
+    target.active ? RATE_BEAM_ENTER : RATE_BEAM_RELEASE,
+    dt,
+  )
+  const glowActive = approach(
+    state.glowActive,
+    targetAct,
+    target.active ? RATE_GLOW_ENTER : RATE_GLOW_RELEASE,
+    dt,
+  )
+  const wakeStrike =
+    target.active && state.beamActive < 0.18 && state.strikePulse < 0.15
+  const strikePulse = approach(
+    wakeStrike ? 1 : state.strikePulse,
+    0,
+    RATE_STRIKE_DECAY,
     dt,
   )
   const hover = approach(state.hover, targetHov, RATE_HOVER, dt)
 
   // Snap immediately on first wake from calm so the beam never sweeps from an old angle.
-  const snap = target.active && state.active < 0.05
+  const snap =
+    target.active && state.beamActive < 0.05 && state.glowActive < 0.05
   const ptrBlend = snap ? 1 : 1 - Math.exp(-RATE_POINTER * dt)
   const pointer: Point = {
     x: state.pointer.x + (target.pointer.x - state.pointer.x) * ptrBlend,
     y: state.pointer.y + (target.pointer.y - state.pointer.y) * ptrBlend,
   }
 
-  return { active, hover, pointer }
+  return { beamActive, glowActive, strikePulse, hover, pointer }
 }
 
 export function isPrismAtRest(state: PrismState, target: PrismTarget): boolean {
   return (
-    !target.active && !target.hover && state.active === 0 && state.hover === 0
+    !target.active &&
+    !target.hover &&
+    state.beamActive === 0 &&
+    state.glowActive === 0 &&
+    state.strikePulse === 0 &&
+    state.hover === 0
   )
 }
 
@@ -314,7 +341,14 @@ export function isPrismSettled(
   state: PrismState,
   target: PrismTarget,
 ): boolean {
-  if (target.active || state.active !== 0) return false
+  if (
+    target.active ||
+    state.beamActive !== 0 ||
+    state.glowActive !== 0 ||
+    state.strikePulse !== 0
+  ) {
+    return false
+  }
   const targetHov = target.hover ? 1 : 0
   if (state.hover !== targetHov) return false
   if (state.hover === 0) return true
@@ -327,7 +361,7 @@ export function isPrismSettled(
 }
 
 export function resetPrismState(state: PrismState): PrismState {
-  return { ...state, active: 0, hover: 0 }
+  return { ...state, beamActive: 0, glowActive: 0, strikePulse: 0, hover: 0 }
 }
 
 export function createPrismInteraction(): PrismInteraction {

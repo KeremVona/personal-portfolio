@@ -24,6 +24,7 @@ import {
   type ArtMapping,
   type Point,
   type PrismCursor,
+  type PrismState,
   type Rect,
 } from './prismLogic'
 import { createPrismRenderer, type PrismRenderer } from './prismRenderer'
@@ -73,6 +74,10 @@ function insideRect(clientX: number, clientY: number, rect: Rect): boolean {
   )
 }
 
+function hasVisibleLight(state: PrismState): boolean {
+  return state.beamActive > 0 || state.glowActive > 0 || state.hover > 0
+}
+
 /**
  * Interactive WebGL1 prism overlay over the footer's hilltop computer.
  * Renders `<canvas>` directly inside `.sky-footer` (no isolating wrapper) so
@@ -101,11 +106,14 @@ export default function LivePrism({
   const devHoldRef = useRef(false)
   const keyClockRef = useRef(0)
   const wakeRef = useRef<(forceDraw?: boolean) => void>(() => {})
+  const measureRef = useRef<() => void>(() => {})
 
   useEffect(() => {
+    const themeChanged = themeRef.current !== theme
     themeRef.current = theme
     runningRef.current = running
     onCursorRef.current = onCursor
+    if (themeChanged) measureRef.current()
     wakeRef.current(true)
   }, [theme, running, onCursor])
 
@@ -128,6 +136,7 @@ export default function LivePrism({
     let cssW = footerEl.clientWidth
     let cssH = footerEl.clientHeight
     let windowTracking = false
+    let observedArt: Element | null = null
 
     const syncCursor = () => {
       const next: PrismCursor = runningRef.current
@@ -153,7 +162,7 @@ export default function LivePrism({
     const drawCurrent = () => {
       const mapping = mappingRef.current
       const state = stateRef.current
-      if (mapping && (state.active > 0 || state.hover > 0)) {
+      if (mapping && hasVisibleLight(state)) {
         const optics = computeOptics(state.pointer, PRISM_LOOK.ior)
         renderer.draw({
           cssWidth: cssW,
@@ -161,7 +170,9 @@ export default function LivePrism({
           mapping,
           optics,
           pointer: state.pointer,
-          active: state.active,
+          beamActive: state.beamActive,
+          glowActive: state.glowActive,
+          strikePulse: state.strikePulse,
           hover: state.hover,
           time,
           night: themeRef.current === 'night',
@@ -172,8 +183,16 @@ export default function LivePrism({
       }
     }
 
+    const resizer = new ResizeObserver(() => measure())
+    resizer.observe(footerEl)
+
     const measure = () => {
       const artEl = footerEl.querySelector<HTMLImageElement>('.sky-footer-art')
+      if (artEl !== observedArt) {
+        if (observedArt) resizer.unobserve(observedArt)
+        observedArt = artEl
+        if (artEl) resizer.observe(artEl)
+      }
       const fRect = footerEl.getBoundingClientRect()
       cssW = fRect.width
       cssH = fRect.height
@@ -184,13 +203,15 @@ export default function LivePrism({
       mappingRef.current = nextMap
       const nextBox = nextMap ? computerBoxInFooter(nextMap) : null
       setComputerBox((prev) => (sameBox(prev, nextBox) ? prev : nextBox))
-      if (stateRef.current.active > 0 || stateRef.current.hover > 0) {
+      if (hasVisibleLight(stateRef.current)) {
         drawCurrent()
       }
     }
+    measureRef.current = measure
 
     const tick = (now: number) => {
       frame = 0
+      if (!runningRef.current) return
       const dt = last === null ? 1 / 60 : (now - last) / 1000
       last = now
       time = (time + Math.max(0, Math.min(dt, 0.05))) % PRISM_CLOCK_WRAP
@@ -218,7 +239,8 @@ export default function LivePrism({
       syncCursor()
       const target = currentTarget()
       const settled = isPrismSettled(stateRef.current, target)
-      const needLoop = onScreen && !document.hidden && !settled
+      const needLoop =
+        onScreen && !document.hidden && runningRef.current && !settled
 
       if (needLoop && !frame) {
         frame = requestAnimationFrame(tick)
@@ -226,9 +248,14 @@ export default function LivePrism({
         if (frame) cancelAnimationFrame(frame)
         frame = 0
         last = null
-        if (stateRef.current.active === 0 && stateRef.current.hover === 0) {
+        if (!hasVisibleLight(stateRef.current)) {
           renderer.clear()
-        } else if (forceDraw && onScreen && !document.hidden) {
+        } else if (
+          forceDraw &&
+          onScreen &&
+          !document.hidden &&
+          runningRef.current
+        ) {
           drawCurrent()
         }
       }
@@ -365,11 +392,6 @@ export default function LivePrism({
       else schedule()
     }
 
-    const resizer = new ResizeObserver(measure)
-    resizer.observe(footerEl)
-    const artEl = footerEl.querySelector('.sky-footer-art')
-    if (artEl) resizer.observe(artEl)
-
     const watcher = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting
       if (!onScreen) clearAndSleep()
@@ -389,7 +411,8 @@ export default function LivePrism({
 
     if (import.meta.env.DEV) {
       window.__prism = {
-        active: () => stateRef.current.active,
+        active: () =>
+          Math.max(stateRef.current.beamActive, stateRef.current.glowActive),
         hover: () => stateRef.current.hover,
         frames: () => frames,
         setHold: (on, artPoint) => {
@@ -422,6 +445,7 @@ export default function LivePrism({
       document.removeEventListener('visibilitychange', onVisibility)
       renderer.destroy()
       wakeRef.current = () => {}
+      measureRef.current = () => {}
       if (lastCursorRef.current !== '') {
         lastCursorRef.current = ''
         onCursorRef.current?.('')
@@ -446,7 +470,7 @@ export default function LivePrism({
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 block size-full transition-opacity duration-[400ms] ease-out print:hidden ${
+        className={`pointer-events-none absolute inset-0 z-[1] block size-full transition-opacity duration-[400ms] ease-out motion-reduce:transition-none print:hidden ${
           theme === 'night' ? 'mix-blend-screen' : 'mix-blend-normal'
         } ${running ? 'opacity-100' : 'opacity-0'}`}
       />
@@ -521,6 +545,7 @@ export default function LivePrism({
             wakeRef.current()
           }}
           onKeyDown={(event) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return
             if (event.key !== ' ' && event.key !== 'Enter') return
             event.preventDefault()
             if (!interactionRef.current.keyHold) {
