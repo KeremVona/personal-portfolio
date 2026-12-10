@@ -7,13 +7,23 @@ import {
   computeArtMapping,
   computeOptics,
   computerBoxInFooter,
+  createPrismInteraction,
   createPrismState,
-  isNearComputer,
-  isPrismAtRest,
+  endMouseHold,
+  endTouchHold,
+  handleMouseMove,
+  isHoldingInteraction,
+  isPrismSettled,
   keyboardBeamPoint,
+  moveTouchHold,
+  prismCursor,
+  releaseAllInteractions,
+  resetPrismState,
+  startTouchHold,
   stepPrismState,
   type ArtMapping,
   type Point,
+  type PrismCursor,
   type Rect,
 } from './prismLogic'
 import { createPrismRenderer, type PrismRenderer } from './prismRenderer'
@@ -23,6 +33,7 @@ export interface LivePrismProps {
   theme: Theme
   onReady: () => void
   onFail: () => void
+  onCursor?: (cursor: PrismCursor) => void
   /** False while tearing down (e.g. reduced-motion turned on live). */
   running?: boolean
 }
@@ -53,11 +64,20 @@ function sameBox(a: Rect | null, b: Rect | null): boolean {
   )
 }
 
+function insideRect(clientX: number, clientY: number, rect: Rect): boolean {
+  return (
+    clientX >= rect.left &&
+    clientX <= rect.left + rect.width &&
+    clientY >= rect.top &&
+    clientY <= rect.top + rect.height
+  )
+}
+
 /**
  * Interactive WebGL1 prism overlay over the footer's hilltop computer.
  * Renders `<canvas>` directly inside `.sky-footer` (no isolating wrapper) so
  * Night mode's `mix-blend-screen` blends straight against `.sky-footer-art`.
- * Runs 0 animation frames when calm at rest.
+ * Sleeps at 0 animation frames both at rest and once stationary hover settles.
  * See docs/superpowers/specs/2026-12-10-footer-prism-design.md.
  */
 export default function LivePrism({
@@ -65,30 +85,29 @@ export default function LivePrism({
   theme,
   onReady,
   onFail,
+  onCursor,
   running = true,
 }: LivePrismProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const themeRef = useRef(theme)
   const runningRef = useRef(running)
+  const onCursorRef = useRef(onCursor)
+  const lastCursorRef = useRef<PrismCursor>('')
   const [computerBox, setComputerBox] = useState<Rect | null>(null)
-  const [holding, setHolding] = useState(false)
 
   const stateRef = useRef(createPrismState())
+  const interactionRef = useRef(createPrismInteraction())
   const mappingRef = useRef<ArtMapping | null>(null)
-  const pointerRef = useRef<Point>(createPrismState().pointer)
-  const hoverTargetRef = useRef(false)
-  const mouseHoldRef = useRef(false)
-  const touchHoldRef = useRef(false)
-  const keyHoldRef = useRef(false)
   const devHoldRef = useRef(false)
   const keyClockRef = useRef(0)
-  const wakeRef = useRef<() => void>(() => {})
+  const wakeRef = useRef<(forceDraw?: boolean) => void>(() => {})
 
   useEffect(() => {
     themeRef.current = theme
     runningRef.current = running
-    wakeRef.current()
-  }, [theme, running])
+    onCursorRef.current = onCursor
+    wakeRef.current(true)
+  }, [theme, running, onCursor])
 
   useEffect(() => {
     const footerEl = footerRef.current
@@ -110,14 +129,47 @@ export default function LivePrism({
     let cssH = footerEl.clientHeight
     let windowTracking = false
 
-    const anyHold = () =>
-      mouseHoldRef.current ||
-      touchHoldRef.current ||
-      keyHoldRef.current ||
-      devHoldRef.current
+    const syncCursor = () => {
+      const next: PrismCursor = runningRef.current
+        ? prismCursor(interactionRef.current)
+        : ''
+      if (next !== lastCursorRef.current) {
+        lastCursorRef.current = next
+        onCursorRef.current?.(next)
+      }
+    }
 
-    const syncHoldingCursor = () => {
-      setHolding(mouseHoldRef.current || touchHoldRef.current)
+    const currentTarget = () => {
+      const inter = interactionRef.current
+      return {
+        active:
+          runningRef.current &&
+          (isHoldingInteraction(inter) || devHoldRef.current),
+        hover: runningRef.current && inter.hover,
+        pointer: inter.pointer,
+      }
+    }
+
+    const drawCurrent = () => {
+      const mapping = mappingRef.current
+      const state = stateRef.current
+      if (mapping && (state.active > 0 || state.hover > 0)) {
+        const optics = computeOptics(state.pointer, PRISM_LOOK.ior)
+        renderer.draw({
+          cssWidth: cssW,
+          cssHeight: cssH,
+          mapping,
+          optics,
+          pointer: state.pointer,
+          active: state.active,
+          hover: state.hover,
+          time,
+          night: themeRef.current === 'night',
+        })
+        frames++
+      } else {
+        renderer.clear()
+      }
     }
 
     const measure = () => {
@@ -133,7 +185,7 @@ export default function LivePrism({
       const nextBox = nextMap ? computerBoxInFooter(nextMap) : null
       setComputerBox((prev) => (sameBox(prev, nextBox) ? prev : nextBox))
       if (stateRef.current.active > 0 || stateRef.current.hover > 0) {
-        schedule()
+        drawCurrent()
       }
     }
 
@@ -143,57 +195,30 @@ export default function LivePrism({
       last = now
       time = (time + Math.max(0, Math.min(dt, 0.05))) % PRISM_CLOCK_WRAP
 
-      if (keyHoldRef.current) {
+      if (interactionRef.current.keyHold) {
         keyClockRef.current += Math.max(0, Math.min(dt, 0.05))
-        pointerRef.current = keyboardBeamPoint(keyClockRef.current)
+        interactionRef.current = {
+          ...interactionRef.current,
+          pointer: keyboardBeamPoint(keyClockRef.current),
+        }
       }
 
-      const target = {
-        active: runningRef.current && anyHold(),
-        hover: runningRef.current && hoverTargetRef.current,
-        pointer: pointerRef.current,
-      }
-      const next = stepPrismState(stateRef.current, target, dt)
-      stateRef.current = next
+      const target = currentTarget()
+      stateRef.current = stepPrismState(stateRef.current, target, dt)
+      drawCurrent()
 
-      const mapping = mappingRef.current
-      if (mapping && (next.active > 0 || next.hover > 0)) {
-        const optics = computeOptics(next.pointer, PRISM_LOOK.ior)
-        renderer.draw({
-          cssWidth: cssW,
-          cssHeight: cssH,
-          mapping,
-          optics,
-          pointer: next.pointer,
-          active: next.active,
-          hover: next.hover,
-          time,
-          night: themeRef.current === 'night',
-        })
-        frames++
-      } else {
-        renderer.clear()
-      }
-
-      if (!isPrismAtRest(next, target)) {
+      if (!isPrismSettled(stateRef.current, target)) {
         schedule()
       } else {
         last = null
       }
     }
 
-    const schedule = () => {
-      const target = {
-        active: runningRef.current && anyHold(),
-        hover: runningRef.current && hoverTargetRef.current,
-        pointer: pointerRef.current,
-      }
-      const needLoop =
-        onScreen &&
-        !document.hidden &&
-        (target.active ||
-          target.hover ||
-          !isPrismAtRest(stateRef.current, target))
+    const schedule = (forceDraw = false) => {
+      syncCursor()
+      const target = currentTarget()
+      const settled = isPrismSettled(stateRef.current, target)
+      const needLoop = onScreen && !document.hidden && !settled
 
       if (needLoop && !frame) {
         frame = requestAnimationFrame(tick)
@@ -201,42 +226,48 @@ export default function LivePrism({
         if (frame) cancelAnimationFrame(frame)
         frame = 0
         last = null
-        if (
-          !target.active &&
-          !target.hover &&
-          stateRef.current.active === 0 &&
-          stateRef.current.hover === 0
-        ) {
+        if (stateRef.current.active === 0 && stateRef.current.hover === 0) {
           renderer.clear()
+        } else if (forceDraw && onScreen && !document.hidden) {
+          drawCurrent()
         }
       }
     }
     wakeRef.current = schedule
 
-    const toArtPoint = (clientX: number, clientY: number): Point | null => {
+    const toArtPoint = (
+      clientX: number,
+      clientY: number,
+      requireInside = false,
+    ): Point | null => {
       const mapping = mappingRef.current
       if (!mapping) return null
-      return clientToArt(
-        { x: clientX, y: clientY },
-        footerEl.getBoundingClientRect(),
-        mapping,
-      )
+      const fRect = footerEl.getBoundingClientRect()
+      if (requireInside && !insideRect(clientX, clientY, fRect)) return null
+      return clientToArt({ x: clientX, y: clientY }, fRect, mapping)
     }
 
     const onWindowMouseMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !mouseHoldRef.current) return
-      const pt = toArtPoint(event.clientX, event.clientY)
-      if (pt) {
-        pointerRef.current = pt
-        schedule()
-      }
+      if (event.pointerType !== 'mouse' || !interactionRef.current.mouseHold)
+        return
+      const pt =
+        (event.buttons & 1) === 0
+          ? toArtPoint(event.clientX, event.clientY, true)
+          : toArtPoint(event.clientX, event.clientY)
+      const next = handleMouseMove(interactionRef.current, event.buttons, pt)
+      interactionRef.current = next
+      if (!next.mouseHold) detachWindowTracking()
+      schedule()
     }
 
-    const stopMouseHold = () => {
-      if (!mouseHoldRef.current) return
-      mouseHoldRef.current = false
+    const stopMouseHold = (event?: Event) => {
+      if (!interactionRef.current.mouseHold) return
+      const releasePt =
+        event instanceof PointerEvent && event.type === 'pointerup'
+          ? toArtPoint(event.clientX, event.clientY, true)
+          : null
+      interactionRef.current = endMouseHold(interactionRef.current, releasePt)
       detachWindowTracking()
-      syncHoldingCursor()
       schedule()
     }
 
@@ -248,7 +279,7 @@ export default function LivePrism({
       })
       window.addEventListener('pointerup', stopMouseHold)
       window.addEventListener('pointercancel', stopMouseHold)
-      window.addEventListener('blur', stopMouseHold)
+      window.addEventListener('contextmenu', stopMouseHold)
     }
 
     const detachWindowTracking = () => {
@@ -257,7 +288,30 @@ export default function LivePrism({
       window.removeEventListener('pointermove', onWindowMouseMove)
       window.removeEventListener('pointerup', stopMouseHold)
       window.removeEventListener('pointercancel', stopMouseHold)
-      window.removeEventListener('blur', stopMouseHold)
+      window.removeEventListener('contextmenu', stopMouseHold)
+    }
+
+    const clearAndSleep = () => {
+      interactionRef.current = releaseAllInteractions(interactionRef.current)
+      stateRef.current = resetPrismState(stateRef.current)
+      detachWindowTracking()
+      syncCursor()
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
+      last = null
+      renderer.clear()
+    }
+
+    const onWindowBlur = () => {
+      if (
+        !isHoldingInteraction(interactionRef.current) &&
+        !interactionRef.current.hover
+      ) {
+        return
+      }
+      interactionRef.current = releaseAllInteractions(interactionRef.current)
+      detachWindowTracking()
+      schedule()
     }
 
     const onFooterPointerDown = (event: PointerEvent) => {
@@ -278,42 +332,37 @@ export default function LivePrism({
       const pt = toArtPoint(event.clientX, event.clientY)
       if (!pt) return
       event.preventDefault()
-      pointerRef.current = pt
-      mouseHoldRef.current = true
+      interactionRef.current = {
+        ...interactionRef.current,
+        mouseHold: true,
+        pointer: pt,
+      }
       attachWindowTracking()
-      syncHoldingCursor()
       schedule()
     }
 
     const onFooterPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || mouseHoldRef.current) return
+      if (event.pointerType !== 'mouse' || interactionRef.current.mouseHold)
+        return
       if (!runningRef.current) return
-      const pt = toArtPoint(event.clientX, event.clientY)
-      if (!pt) return
-      const near = isNearComputer(pt)
-      hoverTargetRef.current = near
-      if (near) pointerRef.current = pt
-      if (near || stateRef.current.hover > 0) schedule()
+      const pt = toArtPoint(event.clientX, event.clientY, true)
+      const next = handleMouseMove(interactionRef.current, event.buttons, pt)
+      interactionRef.current = next
+      if (next.hover || stateRef.current.hover > 0) schedule()
+      else syncCursor()
     }
 
     const onFooterPointerLeave = () => {
-      if (mouseHoldRef.current) return
-      if (hoverTargetRef.current || stateRef.current.hover > 0) {
-        hoverTargetRef.current = false
+      if (interactionRef.current.mouseHold) return
+      if (interactionRef.current.hover || stateRef.current.hover > 0) {
+        interactionRef.current = { ...interactionRef.current, hover: false }
         schedule()
       }
     }
 
     const onVisibility = () => {
-      if (document.hidden) {
-        mouseHoldRef.current = false
-        touchHoldRef.current = false
-        keyHoldRef.current = false
-        hoverTargetRef.current = false
-        detachWindowTracking()
-        syncHoldingCursor()
-      }
-      schedule()
+      if (document.hidden) clearAndSleep()
+      else schedule()
     }
 
     const resizer = new ResizeObserver(measure)
@@ -323,15 +372,8 @@ export default function LivePrism({
 
     const watcher = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting
-      if (!onScreen) {
-        mouseHoldRef.current = false
-        touchHoldRef.current = false
-        keyHoldRef.current = false
-        hoverTargetRef.current = false
-        detachWindowTracking()
-        syncHoldingCursor()
-      }
-      schedule()
+      if (!onScreen) clearAndSleep()
+      else schedule()
     })
     watcher.observe(footerEl)
 
@@ -342,6 +384,7 @@ export default function LivePrism({
     footerEl.addEventListener('pointerleave', onFooterPointerLeave)
     footerEl.addEventListener('load', measure, true)
     window.addEventListener('resize', measure, { passive: true })
+    window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
 
     if (import.meta.env.DEV) {
@@ -351,7 +394,12 @@ export default function LivePrism({
         frames: () => frames,
         setHold: (on, artPoint) => {
           devHoldRef.current = on
-          if (artPoint) pointerRef.current = artPoint
+          if (artPoint) {
+            interactionRef.current = {
+              ...interactionRef.current,
+              pointer: artPoint,
+            }
+          }
           schedule()
         },
       }
@@ -370,30 +418,27 @@ export default function LivePrism({
       footerEl.removeEventListener('pointerleave', onFooterPointerLeave)
       footerEl.removeEventListener('load', measure, true)
       window.removeEventListener('resize', measure)
+      window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
       renderer.destroy()
       wakeRef.current = () => {}
+      if (lastCursorRef.current !== '') {
+        lastCursorRef.current = ''
+        onCursorRef.current?.('')
+      }
       if (import.meta.env.DEV) delete window.__prism
     }
   }, [footerRef, onReady, onFail])
 
-  const updateTouchPointer = (clientX: number, clientY: number) => {
+  const readTouchArt = (clientX: number, clientY: number): Point | null => {
     const footerEl = footerRef.current
     const mapping = mappingRef.current
-    if (!footerEl || !mapping) return
-    pointerRef.current = clientToArt(
+    if (!footerEl || !mapping) return null
+    return clientToArt(
       { x: clientX, y: clientY },
       footerEl.getBoundingClientRect(),
       mapping,
     )
-    wakeRef.current()
-  }
-
-  const endTouchHold = () => {
-    if (!touchHoldRef.current) return
-    touchHoldRef.current = false
-    setHolding(mouseHoldRef.current)
-    wakeRef.current()
   }
 
   return (
@@ -416,40 +461,92 @@ export default function LivePrism({
             width: `${computerBox.width}px`,
             height: `${computerBox.height}px`,
           }}
-          className={`absolute z-[2] touch-none rounded-[4%] bg-transparent p-0 print:hidden ${
-            holding ? 'cursor-grabbing' : 'cursor-crosshair'
-          }`}
+          className="absolute z-[2] cursor-[inherit] touch-none rounded-[4%] bg-transparent p-0 select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] print:hidden"
+          onContextMenu={(event) => {
+            if (interactionRef.current.touchPointerId !== null) {
+              event.preventDefault()
+            }
+          }}
           onPointerDown={(event) => {
-            if (event.pointerType === 'mouse' || !event.isPrimary) return
-            event.currentTarget.setPointerCapture(event.pointerId)
-            touchHoldRef.current = true
-            setHolding(true)
-            updateTouchPointer(event.clientX, event.clientY)
+            if (event.pointerType === 'mouse') return
+            const pt = readTouchArt(event.clientX, event.clientY)
+            if (!pt) return
+            const next = startTouchHold(
+              interactionRef.current,
+              event.pointerId,
+              event.isPrimary,
+              pt,
+            )
+            if (next === interactionRef.current) return
+            interactionRef.current = next
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId)
+            } catch {
+              // Synthetic or already-cancelled pointers may reject capture.
+            }
+            wakeRef.current()
           }}
           onPointerMove={(event) => {
-            if (event.pointerType === 'mouse' || !touchHoldRef.current) return
-            updateTouchPointer(event.clientX, event.clientY)
+            if (event.pointerType === 'mouse') return
+            const pt = readTouchArt(event.clientX, event.clientY)
+            if (!pt) return
+            const next = moveTouchHold(
+              interactionRef.current,
+              event.pointerId,
+              pt,
+            )
+            if (next === interactionRef.current) return
+            interactionRef.current = next
+            wakeRef.current()
           }}
-          onPointerUp={endTouchHold}
-          onPointerCancel={endTouchHold}
-          onLostPointerCapture={endTouchHold}
+          onPointerUp={(event) => {
+            if (event.pointerType === 'mouse') return
+            const next = endTouchHold(interactionRef.current, event.pointerId)
+            if (next === interactionRef.current) return
+            interactionRef.current = next
+            wakeRef.current()
+          }}
+          onPointerCancel={(event) => {
+            if (event.pointerType === 'mouse') return
+            const next = endTouchHold(interactionRef.current, event.pointerId)
+            if (next === interactionRef.current) return
+            interactionRef.current = next
+            wakeRef.current()
+          }}
+          onLostPointerCapture={(event) => {
+            if (event.pointerType === 'mouse') return
+            const next = endTouchHold(interactionRef.current, event.pointerId)
+            if (next === interactionRef.current) return
+            interactionRef.current = next
+            wakeRef.current()
+          }}
           onKeyDown={(event) => {
             if (event.key !== ' ' && event.key !== 'Enter') return
             event.preventDefault()
-            if (!keyHoldRef.current) {
-              keyHoldRef.current = true
+            if (!interactionRef.current.keyHold) {
+              interactionRef.current = {
+                ...interactionRef.current,
+                keyHold: true,
+              }
               keyClockRef.current = 0
               wakeRef.current()
             }
           }}
           onKeyUp={(event) => {
             if (event.key !== ' ' && event.key !== 'Enter') return
-            keyHoldRef.current = false
+            if (!interactionRef.current.keyHold) return
+            interactionRef.current = {
+              ...interactionRef.current,
+              keyHold: false,
+            }
             wakeRef.current()
           }}
           onBlur={() => {
-            if (!keyHoldRef.current) return
-            keyHoldRef.current = false
+            if (!interactionRef.current.keyHold) return
+            interactionRef.current = {
+              ...interactionRef.current,
+              keyHold: false,
+            }
             wakeRef.current()
           }}
         />

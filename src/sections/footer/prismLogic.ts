@@ -51,6 +51,16 @@ export interface PrismTarget {
   pointer: Point
 }
 
+export type PrismCursor = '' | 'crosshair' | 'grabbing'
+
+export interface PrismInteraction {
+  mouseHold: boolean
+  touchPointerId: number | null
+  keyHold: boolean
+  hover: boolean
+  pointer: Point
+}
+
 /** Source art dimensions (scripts/prepare-footer-art.mjs). */
 export const ART_SIZE = { w: 2730, h: 1536 } as const
 /** Left offset of the 1536x1536 centre square phone crop inside the wide art. */
@@ -293,6 +303,128 @@ export function isPrismAtRest(state: PrismState, target: PrismTarget): boolean {
   return (
     !target.active && !target.hover && state.active === 0 && state.hover === 0
   )
+}
+
+/**
+ * True when no visual change remains for the next frame so `requestAnimationFrame`
+ * can sleep: neither holding nor fading, hover opacity matches target, and pointer
+ * smoothing has converged. Keeps static hover frames painted without spinning GPU.
+ */
+export function isPrismSettled(
+  state: PrismState,
+  target: PrismTarget,
+): boolean {
+  if (target.active || state.active !== 0) return false
+  const targetHov = target.hover ? 1 : 0
+  if (state.hover !== targetHov) return false
+  if (state.hover === 0) return true
+  return (
+    Math.hypot(
+      state.pointer.x - target.pointer.x,
+      state.pointer.y - target.pointer.y,
+    ) < 0.25
+  )
+}
+
+export function resetPrismState(state: PrismState): PrismState {
+  return { ...state, active: 0, hover: 0 }
+}
+
+export function createPrismInteraction(): PrismInteraction {
+  return {
+    mouseHold: false,
+    touchPointerId: null,
+    keyHold: false,
+    hover: false,
+    pointer: { x: 560, y: 720 },
+  }
+}
+
+export function isHoldingInteraction(interaction: PrismInteraction): boolean {
+  return (
+    interaction.mouseHold ||
+    interaction.touchPointerId !== null ||
+    interaction.keyHold
+  )
+}
+
+export function prismCursor(interaction: PrismInteraction): PrismCursor {
+  if (interaction.mouseHold) return 'grabbing'
+  if (interaction.hover) return 'crosshair'
+  return ''
+}
+
+export function endMouseHold(
+  interaction: PrismInteraction,
+  releasePoint: Point | null,
+): PrismInteraction {
+  const hover = releasePoint !== null && isNearComputer(releasePoint)
+  return {
+    ...interaction,
+    mouseHold: false,
+    hover,
+    pointer: hover && releasePoint ? releasePoint : interaction.pointer,
+  }
+}
+
+export function handleMouseMove(
+  interaction: PrismInteraction,
+  buttons: number,
+  point: Point | null,
+): PrismInteraction {
+  if (interaction.mouseHold) {
+    if ((buttons & 1) === 0) return endMouseHold(interaction, point)
+    return point ? { ...interaction, pointer: point } : interaction
+  }
+  const hover = point !== null && isNearComputer(point)
+  return {
+    ...interaction,
+    hover,
+    pointer: hover && point ? point : interaction.pointer,
+  }
+}
+
+export function releaseAllInteractions(
+  interaction: PrismInteraction,
+): PrismInteraction {
+  return {
+    ...interaction,
+    mouseHold: false,
+    touchPointerId: null,
+    keyHold: false,
+    hover: false,
+  }
+}
+
+export function startTouchHold(
+  interaction: PrismInteraction,
+  pointerId: number,
+  isPrimary: boolean,
+  point: Point,
+): PrismInteraction {
+  if (!isPrimary || interaction.touchPointerId !== null) return interaction
+  return {
+    ...interaction,
+    touchPointerId: pointerId,
+    pointer: point,
+  }
+}
+
+export function moveTouchHold(
+  interaction: PrismInteraction,
+  pointerId: number,
+  point: Point,
+): PrismInteraction {
+  if (interaction.touchPointerId !== pointerId) return interaction
+  return { ...interaction, pointer: point }
+}
+
+export function endTouchHold(
+  interaction: PrismInteraction,
+  pointerId: number,
+): PrismInteraction {
+  if (interaction.touchPointerId !== pointerId) return interaction
+  return { ...interaction, touchPointerId: null }
 }
 
 /** Gentle sweeping arc on the left/upper sky for keyboard Space/Enter hold. */

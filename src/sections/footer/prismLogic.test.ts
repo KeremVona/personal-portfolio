@@ -9,11 +9,22 @@ import {
   computeArtMapping,
   computeOptics,
   computerBoxInFooter,
+  createPrismInteraction,
   createPrismState,
+  endMouseHold,
+  endTouchHold,
+  handleMouseMove,
+  isHoldingInteraction,
   isNearComputer,
   isPrismAtRest,
+  isPrismSettled,
   keyboardBeamPoint,
+  moveTouchHold,
+  prismCursor,
+  releaseAllInteractions,
+  resetPrismState,
   sdRoundedBox,
+  startTouchHold,
   stepPrismState,
 } from './prismLogic'
 
@@ -213,5 +224,119 @@ describe('stepPrismState, isPrismAtRest and keyboardBeamPoint', () => {
     expect(sdRoundedBox(a.x, a.y, CASING)).toBeGreaterThan(200)
     expect(sdRoundedBox(b.x, b.y, CASING)).toBeGreaterThan(200)
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(50)
+  })
+})
+
+describe('review fixes: interaction release, idle sleep, cursor and multi-touch', () => {
+  it('clears stale hover when hovering computer, holding, dragging to sky, and releasing (Critical #1)', () => {
+    let inter = createPrismInteraction()
+    // 1. Hover computer
+    inter = handleMouseMove(inter, 0, { x: CRT.cx, y: CRT.cy })
+    expect(inter.hover).toBe(true)
+    // 2. Press down and drag far into the sky
+    inter = { ...inter, mouseHold: true }
+    inter = handleMouseMove(inter, 1, { x: 400, y: 220 })
+    // 3. Release in sky -> hover must become false
+    inter = endMouseHold(inter, { x: 400, y: 220 })
+    expect(inter.mouseHold).toBe(false)
+    expect(inter.hover).toBe(false)
+
+    // Releasing via blur/outside (null release point) also clears hover
+    const hoveredHold = {
+      ...createPrismInteraction(),
+      hover: true,
+      mouseHold: true,
+    }
+    const blurred = endMouseHold(hoveredHold, null)
+    expect(blurred.mouseHold).toBe(false)
+    expect(blurred.hover).toBe(false)
+  })
+
+  it('releases keyboard, mouse, touch holds and hover together on window blur or hide (Important #1 & #4)', () => {
+    const active = {
+      mouseHold: true,
+      touchPointerId: 7,
+      keyHold: true,
+      hover: true,
+      pointer: { x: 500, y: 500 },
+    }
+    const cleared = releaseAllInteractions(active)
+    expect(isHoldingInteraction(cleared)).toBe(false)
+    expect(cleared.keyHold).toBe(false)
+    expect(cleared.mouseHold).toBe(false)
+    expect(cleared.touchPointerId).toBeNull()
+    expect(cleared.hover).toBe(false)
+
+    const liveState = { active: 0.9, hover: 0.8, pointer: { x: 500, y: 500 } }
+    const reset = resetPrismState(liveState)
+    expect(reset.active).toBe(0)
+    expect(reset.hover).toBe(0)
+  })
+
+  it('ends mouse hold if pointermove observes primary button released (Important #2)', () => {
+    const holding = {
+      ...createPrismInteraction(),
+      mouseHold: true,
+      hover: true,
+    }
+    // buttons = 0 means primary mouse button was released outside our pointerup listener
+    const next = handleMouseMove(holding, 0, { x: 300, y: 300 })
+    expect(next.mouseHold).toBe(false)
+    expect(next.hover).toBe(false)
+  })
+
+  it('lets rAF sleep once stationary hover converges while keeping hover rendered (Important #3)', () => {
+    const ptr = { x: CRT.cx + 20, y: CRT.cy }
+    let state = { active: 0, hover: 0, pointer: ptr }
+    const hoverTarget = { active: false, hover: true, pointer: ptr }
+    expect(isPrismSettled(state, hoverTarget)).toBe(false)
+    for (let i = 0; i < 90; i++)
+      state = stepPrismState(state, hoverTarget, 1 / 60)
+    expect(state.hover).toBe(1)
+    expect(isPrismAtRest(state, hoverTarget)).toBe(false)
+    expect(isPrismSettled(state, hoverTarget)).toBe(true)
+    // Moving the cursor wakes the loop again
+    expect(
+      isPrismSettled(state, {
+        ...hoverTarget,
+        pointer: { x: CRT.cx - 40, y: CRT.cy },
+      }),
+    ).toBe(false)
+  })
+
+  it('reports crosshair cursor when hovering computer halo and grabbing during mouse drag (Important #5)', () => {
+    const idle = createPrismInteraction()
+    expect(prismCursor(idle)).toBe('')
+    const near = handleMouseMove(idle, 0, {
+      x: CASING.cx - CASING.hx - 20,
+      y: CASING.cy,
+    })
+    expect(prismCursor(near)).toBe('crosshair')
+    const dragging = { ...near, mouseHold: true }
+    expect(prismCursor(dragging)).toBe('grabbing')
+  })
+
+  it('tracks only the primary touch pointerId and ignores secondary touches (Important #6)', () => {
+    let inter = createPrismInteraction()
+    // Non-primary finger cannot start touch hold
+    inter = startTouchHold(inter, 2, false, { x: 1300, y: 900 })
+    expect(inter.touchPointerId).toBeNull()
+
+    // Primary finger (id 1) starts hold
+    inter = startTouchHold(inter, 1, true, { x: 1300, y: 900 })
+    expect(inter.touchPointerId).toBe(1)
+    expect(inter.pointer).toEqual({ x: 1300, y: 900 })
+
+    // Secondary finger (id 2) moving or lifting must NOT hijack aim or cancel id 1
+    inter = moveTouchHold(inter, 2, { x: 100, y: 100 })
+    expect(inter.pointer).toEqual({ x: 1300, y: 900 })
+    inter = endTouchHold(inter, 2)
+    expect(inter.touchPointerId).toBe(1)
+
+    // Primary finger (id 1) moving updates aim and lifting ends hold
+    inter = moveTouchHold(inter, 1, { x: 900, y: 700 })
+    expect(inter.pointer).toEqual({ x: 900, y: 700 })
+    inter = endTouchHold(inter, 1)
+    expect(inter.touchPointerId).toBeNull()
   })
 })

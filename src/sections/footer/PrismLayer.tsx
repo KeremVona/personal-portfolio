@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { Theme } from '../../theme/themeLogic'
 import type { LivePrismProps } from './LivePrism'
+import type { PrismCursor } from './prismLogic'
 
 /** If the prism chunk can't load (offline, stale deploy), keep the calm footer. */
 function NoPrism({ onFail }: LivePrismProps) {
@@ -39,9 +40,11 @@ const reducedMotion = () =>
 export function PrismLayer({
   footerRef,
   theme,
+  onCursor,
 }: {
   footerRef: RefObject<HTMLDivElement | null>
   theme: Theme
+  onCursor?: (cursor: PrismCursor) => void
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const failedRef = useRef(false)
@@ -113,6 +116,7 @@ export function PrismLayer({
             theme={theme}
             onReady={onReady}
             onFail={onFail}
+            onCursor={onCursor}
             running={phase !== 'leaving'}
           />
         </Suspense>

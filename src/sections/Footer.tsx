@@ -1,5 +1,5 @@
 import { Mail } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import phoneMeta from '../assets/footer/sky-phone.webp?w=640;1024;1536&format=webp&quality=78&as=metadata'
 import phoneNightMeta from '../assets/footer/sky-night-phone.webp?w=640;1024;1536&format=webp&quality=78&as=metadata'
 import wideNightMeta from '../assets/footer/sky-night.webp?w=1280;1920;2730&format=webp&quality=78&as=metadata'
@@ -15,6 +15,7 @@ import { sectionLabel } from '../content/sections'
 import { useTheme } from '../theme/useTheme'
 import { CopyEmailButton } from './footer/CopyEmailButton'
 import { PrismLayer } from './footer/PrismLayer'
+import type { PrismCursor } from './footer/prismLogic'
 
 const byWidth = (meta: ImagetoolsMetadata | ImagetoolsMetadata[]) =>
   (Array.isArray(meta) ? meta : [meta]).toSorted((a, b) => a.width - b.width)
@@ -38,6 +39,7 @@ export function Footer() {
   const ref = useRef<HTMLElement>(null)
   const skyRef = useRef<HTMLDivElement>(null)
   const { theme } = useTheme()
+  const [prismCursor, setPrismCursor] = useState<PrismCursor>('')
   // While the footer is on screen, the overscroll bounce under it is sky, not cream.
   useEffect(() => {
     const footer = ref.current
@@ -53,9 +55,16 @@ export function Footer() {
     }
   }, [])
 
+  const cursorClass =
+    prismCursor === 'grabbing'
+      ? 'cursor-grabbing'
+      : prismCursor === 'crosshair'
+        ? 'cursor-crosshair'
+        : ''
+
   return (
     <footer ref={ref} className="text-cream">
-      <div ref={skyRef} className="sky-footer">
+      <div ref={skyRef} className={`sky-footer ${cursorClass}`}>
         <Section
           id="contact"
           className="relative z-10 scroll-mt-0! pt-12 pb-0 text-center sm:pt-12 sm:pb-0"
@@ -137,7 +146,11 @@ export function Footer() {
             </picture>
           )}
         </ThemedLayers>
-        <PrismLayer footerRef={skyRef} theme={theme} />
+        <PrismLayer
+          footerRef={skyRef}
+          theme={theme}
+          onCursor={setPrismCursor}
+        />
       </div>
     </footer>
   )
