@@ -43,6 +43,7 @@ export interface PrismState {
   beamActive: number
   glowActive: number
   strikePulse: number
+  wasActive: boolean
   hover: number
   pointer: Point
 }
@@ -267,6 +268,7 @@ export function createPrismState(): PrismState {
     beamActive: 0,
     glowActive: 0,
     strikePulse: 0,
+    wasActive: false,
     hover: 0,
     pointer: { x: 560, y: 720 },
   }
@@ -300,7 +302,7 @@ export function stepPrismState(
     dt,
   )
   const wakeStrike =
-    target.active && state.beamActive < 0.18 && state.strikePulse < 0.15
+    target.active && !state.wasActive && state.beamActive < 0.18
   const strikePulse = approach(
     wakeStrike ? 1 : state.strikePulse,
     0,
@@ -318,7 +320,14 @@ export function stepPrismState(
     y: state.pointer.y + (target.pointer.y - state.pointer.y) * ptrBlend,
   }
 
-  return { beamActive, glowActive, strikePulse, hover, pointer }
+  return {
+    beamActive,
+    glowActive,
+    strikePulse,
+    wasActive: target.active,
+    hover,
+    pointer,
+  }
 }
 
 export function isPrismAtRest(state: PrismState, target: PrismTarget): boolean {
@@ -361,7 +370,14 @@ export function isPrismSettled(
 }
 
 export function resetPrismState(state: PrismState): PrismState {
-  return { ...state, beamActive: 0, glowActive: 0, strikePulse: 0, hover: 0 }
+  return {
+    ...state,
+    beamActive: 0,
+    glowActive: 0,
+    strikePulse: 0,
+    wasActive: false,
+    hover: 0,
+  }
 }
 
 export function createPrismInteraction(): PrismInteraction {

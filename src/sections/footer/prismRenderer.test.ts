@@ -51,6 +51,10 @@ describe('prism WebGL1 shaders', () => {
     expect(FRAGMENT).toContain('grassSoft')
     expect(FRAGMENT).toContain('pow(max(abs(v), 0.0001), 2.35)')
     expect(FRAGMENT).not.toMatch(/pow\s*\(\s*abs\s*\(/)
+    // GLSL ES 1.00 §8.3: smoothstep(edge0, edge1, x) is undefined when edge0 >= edge1
+    expect(FRAGMENT).not.toContain('smoothstep(1440.0, 1120.0')
+    expect(FRAGMENT).not.toContain('smoothstep(rad + 2.4, rad * 0.2')
+    expect(FRAGMENT).not.toContain('smoothstep(rad + 6.0, rad - 8.0')
   })
 })
 
@@ -78,5 +82,61 @@ describe('createPrismRenderer context and fallback', () => {
       stencil: false,
       premultipliedAlpha: true,
     })
+  })
+
+  it('sizes WebGL viewport to drawingBufferWidth/Height when clamped by GPU', () => {
+    let viewportArgs: number[] | null = null
+    const stubGl = {
+      VERTEX_SHADER: 1,
+      FRAGMENT_SHADER: 2,
+      COMPILE_STATUS: 3,
+      LINK_STATUS: 4,
+      ARRAY_BUFFER: 5,
+      STATIC_DRAW: 6,
+      FLOAT: 7,
+      COLOR_BUFFER_BIT: 8,
+      drawingBufferWidth: 1024,
+      drawingBufferHeight: 768,
+      createShader: () => ({}),
+      shaderSource: () => {},
+      compileShader: () => {},
+      getShaderParameter: () => true,
+      deleteShader: () => {},
+      createProgram: () => ({}),
+      attachShader: () => {},
+      bindAttribLocation: () => {},
+      linkProgram: () => {},
+      getProgramParameter: () => true,
+      deleteProgram: () => {},
+      createBuffer: () => ({}),
+      bindBuffer: () => {},
+      bufferData: () => {},
+      deleteBuffer: () => {},
+      useProgram: () => {},
+      enableVertexAttribArray: () => {},
+      vertexAttribPointer: () => {},
+      clearColor: () => {},
+      clear: () => {},
+      isContextLost: () => false,
+      getUniformLocation: () => ({}),
+      viewport: (...args: number[]) => {
+        viewportArgs = args
+      },
+    }
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      getContext: () => stubGl,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    } as unknown as HTMLCanvasElement
+
+    const renderer = createPrismRenderer(fakeCanvas, () => {})
+    expect(renderer).not.toBeNull()
+    renderer?.resize(1440, 900, 2)
+    expect(fakeCanvas.width).toBe(2880)
+    expect(fakeCanvas.height).toBe(1800)
+    expect(viewportArgs).toEqual([0, 0, 1024, 768])
+    renderer?.destroy()
   })
 })

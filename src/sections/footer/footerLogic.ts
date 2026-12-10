@@ -15,7 +15,7 @@ export function nextPrismPhase(
   failed: boolean,
 ): PrismPhase {
   if (reduce) return phase === 'shown' ? 'leaving' : 'off'
-  if (phase === 'leaving') return 'shown'
+  if (phase === 'leaving') return failed ? 'leaving' : 'shown'
   if (phase === 'off' && canObserve && !failed) return 'waiting'
   return phase
 }

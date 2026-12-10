@@ -106,14 +106,16 @@ export default function LivePrism({
   const devHoldRef = useRef(false)
   const keyClockRef = useRef(0)
   const wakeRef = useRef<(forceDraw?: boolean) => void>(() => {})
-  const measureRef = useRef<() => void>(() => {})
+  const clearRef = useRef<() => void>(() => {})
 
   useEffect(() => {
-    const themeChanged = themeRef.current !== theme
     themeRef.current = theme
     runningRef.current = running
     onCursorRef.current = onCursor
-    if (themeChanged) measureRef.current()
+    if (!running) {
+      clearRef.current()
+      return
+    }
     wakeRef.current(true)
   }, [theme, running, onCursor])
 
@@ -207,7 +209,11 @@ export default function LivePrism({
         drawCurrent()
       }
     }
-    measureRef.current = measure
+
+    const mutations = new MutationObserver(() => {
+      if (footerEl.querySelector('.sky-footer-art') !== observedArt) measure()
+    })
+    mutations.observe(footerEl, { childList: true, subtree: true })
 
     const tick = (now: number) => {
       frame = 0
@@ -328,6 +334,7 @@ export default function LivePrism({
       last = null
       renderer.clear()
     }
+    clearRef.current = clearAndSleep
 
     const onWindowBlur = () => {
       if (
@@ -434,6 +441,7 @@ export default function LivePrism({
     return () => {
       if (frame) cancelAnimationFrame(frame)
       detachWindowTracking()
+      mutations.disconnect()
       resizer.disconnect()
       watcher.disconnect()
       footerEl.removeEventListener('pointerdown', onFooterPointerDown)
@@ -445,7 +453,7 @@ export default function LivePrism({
       document.removeEventListener('visibilitychange', onVisibility)
       renderer.destroy()
       wakeRef.current = () => {}
-      measureRef.current = () => {}
+      clearRef.current = () => {}
       if (lastCursorRef.current !== '') {
         lastCursorRef.current = ''
         onCursorRef.current?.('')

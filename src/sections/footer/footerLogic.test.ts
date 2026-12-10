@@ -16,6 +16,8 @@ describe('nextPrismPhase', () => {
     expect(nextPrismPhase('loading', true, true, false)).toBe('off')
     // Toggling reduce OFF again within the 400ms fade recovers straight to 'shown'
     expect(nextPrismPhase('leaving', false, true, false)).toBe('shown')
+    // A WebGL-failed prism tearing down must never revive to 'shown'
+    expect(nextPrismPhase('leaving', false, true, true)).toBe('leaving')
     // Toggling reduce OFF from 'off' only resumes when IntersectionObserver exists and WebGL didn't fail
     expect(nextPrismPhase('off', false, true, false)).toBe('waiting')
     expect(nextPrismPhase('off', false, false, false)).toBe('off')

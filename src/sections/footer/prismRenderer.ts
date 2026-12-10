@@ -132,7 +132,7 @@ float moteLayer(vec2 p, float cellSize, float t, vec2 driftVel) {
   float d = length(local - jitter);
   float rad = 1.3 + rnd.y * 2.1;
   float sparkle = 0.5 + 0.5 * sin(t * (1.4 + rnd.x * 2.2) + rnd.y * 31.0);
-  float core = smoothstep(rad + 2.4, rad * 0.2, d);
+  float core = 1.0 - smoothstep(rad * 0.2, rad + 2.4, d);
   float soft = exp(-d / (rad * 2.6)) * 0.38;
   return (core + soft) * (0.45 + 0.55 * sparkle);
 }
@@ -232,7 +232,7 @@ void main() {
       float br = length(p - bPos);
       float rad = (14.0 + fi * 9.0) * FLARE_SZ;
       float disc =
-        smoothstep(rad + 6.0, rad - 8.0, br) *
+        (1.0 - smoothstep(rad - 8.0, rad + 6.0, br)) *
         (0.45 + 0.55 * smoothstep(rad * 0.2, rad * 0.92, br));
       vec3 tint = spectral_zucconi6(fract(0.18 + fi * 0.24 + time * 0.02));
       float bAct = i < 2 ? beamAct : glowAct;
@@ -311,7 +311,7 @@ void main() {
     float topSafe = mix(0.55, 1.0, smoothstep(140.0, 440.0, p.y));
     // Soften Day rainbow slightly where it crosses the shadowed lower hilltop grass.
     float grassSoft = night < 0.5
-      ? mix(0.58, 1.0, smoothstep(1440.0, 1120.0, p.y))
+      ? mix(1.0, 0.58, smoothstep(1120.0, 1440.0, p.y))
       : 1.0;
 
     float fanEnergy =

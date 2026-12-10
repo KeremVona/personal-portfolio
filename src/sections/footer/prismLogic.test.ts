@@ -310,6 +310,7 @@ describe('review fixes: interaction release, idle sleep, cursor and multi-touch'
       beamActive: 0.9,
       glowActive: 0.95,
       strikePulse: 0.4,
+      wasActive: true,
       hover: 0.8,
       pointer: { x: 500, y: 500 },
     }
@@ -317,6 +318,7 @@ describe('review fixes: interaction release, idle sleep, cursor and multi-touch'
     expect(reset.beamActive).toBe(0)
     expect(reset.glowActive).toBe(0)
     expect(reset.strikePulse).toBe(0)
+    expect(reset.wasActive).toBe(false)
     expect(reset.hover).toBe(0)
   })
 
@@ -338,6 +340,7 @@ describe('review fixes: interaction release, idle sleep, cursor and multi-touch'
       beamActive: 0,
       glowActive: 0,
       strikePulse: 0,
+      wasActive: false,
       hover: 0,
       pointer: ptr,
     }
@@ -391,5 +394,53 @@ describe('review fixes: interaction release, idle sleep, cursor and multi-touch'
     expect(inter.pointer).toEqual({ x: 900, y: 700 })
     inter = endTouchHold(inter, 1)
     expect(inter.touchPointerId).toBeNull()
+  })
+
+  it('re-triggers strikePulse on rapid tap-release-tap once beamActive < 0.18, suppresses on 120Hz hold, and keeps rAF awake while strikePulse > 0', () => {
+    const ptr = { x: 420, y: 610 }
+    const hold = { active: true, hover: false, pointer: ptr }
+    const release = { active: false, hover: false, pointer: ptr }
+
+    // Single 120Hz hold: fires strikePulse on frame 1 only and decays monotonically on frame 2..5
+    let highHz = createPrismState()
+    highHz = stepPrismState(highHz, hold, 1 / 120)
+    const p1 = highHz.strikePulse
+    expect(p1).toBeGreaterThan(0.9)
+    highHz = stepPrismState(highHz, hold, 1 / 120)
+    expect(highHz.strikePulse).toBeLessThan(p1)
+
+    // Brief tap (~33ms) + ~210ms release: beamActive drops < 0.18 while strikePulse is still > 0.15
+    let rapid = createPrismState()
+    rapid = stepPrismState(rapid, hold, 1 / 60)
+    rapid = stepPrismState(rapid, hold, 1 / 60)
+    for (let i = 0; i < 13; i++) rapid = stepPrismState(rapid, release, 1 / 60)
+    expect(rapid.beamActive).toBeLessThan(0.18)
+    expect(rapid.strikePulse).toBeGreaterThan(0.15)
+    // Re-pressing now must fire a fresh strikePulse (> 0.85)
+    rapid = stepPrismState(rapid, hold, 1 / 60)
+    expect(rapid.strikePulse).toBeGreaterThan(0.85)
+
+    // Re-pressing while beamActive is still >= 0.18 does NOT re-trigger strikePulse
+    let warm = stepPrismState(createPrismState(), hold, 1 / 60)
+    for (let i = 0; i < 30; i++) warm = stepPrismState(warm, hold, 1 / 60)
+    warm = stepPrismState(warm, release, 1 / 60) // beamActive still ~0.85
+    const beforeRehold = warm.strikePulse
+    warm = stepPrismState(warm, hold, 1 / 60)
+    expect(warm.strikePulse).toBeLessThanOrEqual(beforeRehold)
+
+    // isPrismSettled must stay false if only strikePulse > 0
+    expect(
+      isPrismSettled(
+        {
+          beamActive: 0,
+          glowActive: 0,
+          strikePulse: 0.1,
+          wasActive: false,
+          hover: 0,
+          pointer: ptr,
+        },
+        release,
+      ),
+    ).toBe(false)
   })
 })
