@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Done
 
@@ -58,7 +58,7 @@ _Last updated: 2026-12-10_
 - Nothing sits under the image: Kerem removed the copyright and "Back to top" strip.
 - The geometry is `.sky-footer` in `index.css`: text ends above 32% of the image, and up to 15% (grass, and some hills at the sides) is cropped to fit short screens.
 - Lazy-loaded: 26/53/105 KB on phones (square crop), 43/81/152 KB on wider screens.
-- **Computer prism (2026-12-10, `specs/2026-12-10-footer-prism-design.md`):** calm at rest (0 frames/s). Hovering near the computer shows a `crosshair` cursor and a faint CRT sheen + outer casing rim catchlight; pressing and holding anywhere in the sky/grass on desktop — or on the computer itself on phones, keeping vertical scroll free — sends a soft white light shaft into the computer, wakes the CRT with chromatic glow, and fans a shimmering `spectral_zucconi6` rainbow across the sky (Option B · Warm CRT Prism), fading smoothly back to calm on release. Keyboard focus + Space/Enter supported; disabled under `prefers-reduced-motion` or without WebGL. Lazy-loaded (~7.8 KB gzipped, zero new dependencies) in `src/sections/footer/` (`prismLogic.ts`, `prismRenderer.ts`, `LivePrism.tsx`, `PrismLayer.tsx`).
+- **Computer prism (2026-12-10, polished 2026-12-11, `specs/2026-12-10-footer-prism-design.md`):** calm at rest (0 frames/s). Hovering near the computer shows a `crosshair` cursor and a faint CRT sheen + outer casing rim catchlight; pressing and holding anywhere in the sky/grass on desktop — or on the computer itself on phones, keeping vertical scroll free — fires a strike flare surge and sends a soft white light shaft into the computer, wakes the CRT with sharp glass bevel caustics and subtle scanlines, illuminates drifting dust motes inside the light, and fans a shimmering `spectral_zucconi6` rainbow across the sky (Option B · Warm CRT Prism, airy Day blending over shadowed grass). On release the white shaft cuts off briskly while CRT glow and rainbow linger briefly like phosphor afterglow. Keyboard focus + Space/Enter supported; disabled under `prefers-reduced-motion` or without WebGL. Lazy-loaded (~9 KB gzipped, zero new dependencies) in `src/sections/footer/` (`prismLogic.ts`, `prismRenderer.ts`, `LivePrism.tsx`, `PrismLayer.tsx`).
 
 **Lighthouse on mobile, whole page:** 100 in Performance, Accessibility, Best Practices and SEO; CLS 0; about 636 KB with the pond. The LCP (0.8s) is the headline: Chrome doesn't count a full-screen background picture, so watch the hero picture's weight (235 KB on phones) by eye as well.
 
