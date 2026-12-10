@@ -131,20 +131,32 @@ void main() {
 
   vec3 totalLight = vec3(0.0);
 
-  // 1. Subtle CRT glass sheen when hovering near the computer.
-  if (hover > 0.001 && insideCrt > 0.001) {
+  // 1. Subtle CRT glass sheen and casing rim catchlight when hovering near the computer.
+  if (hover > 0.001) {
     vec2 relP = (pointer - CRT_C) / CRT_H;
     vec2 rel = (p - CRT_C) / CRT_H;
     float diag = dot(rel - relP * 0.28, normalize(vec2(0.75, 0.66)));
-    float sheen = exp(-diag * diag * 10.0) * 0.28 + exp(-diag * diag * 42.0) * 0.22;
-    float rim = smoothstep(-18.0, -1.0, dCrt) * insideCrt;
     vec3 hintCol = mix(
       vec3(0.95, 0.98, 1.0),
       spectral_zucconi6(clamp(0.5 + diag * 0.55, 0.0, 1.0)),
-      0.34
+      0.42
     );
-    float hintAmt = (sheen + rim * 0.28) * hover * (1.0 - active * 0.6);
-    totalLight += hintCol * hintAmt;
+    float hoverFade = hover * (1.0 - active * 0.7);
+    if (insideCrt > 0.001) {
+      float sheen = exp(-diag * diag * 10.0) * 0.28 + exp(-diag * diag * 42.0) * 0.22;
+      float crtRim = smoothstep(-18.0, -1.0, dCrt) * insideCrt;
+      totalLight += hintCol * (sheen + crtRim * 0.3) * hoverFade;
+    }
+    // Whisper-soft outer casing rim halo leaning toward the hovered side so the
+    // cue reads clearly against the sky instead of disappearing into bright CRT bars.
+    float outerRim = exp(-max(dCasing, 0.0) / 26.0) * smoothstep(-10.0, 2.0, dCasing);
+    vec2 toPtr = pointer - CASING_C;
+    vec2 ptrDir = toPtr / max(length(toPtr), 1.0);
+    vec2 edgeDir = (p - CASING_C) / max(length(p - CASING_C), 1.0);
+    float sideBias = 0.45 + 0.55 * clamp(dot(edgeDir, ptrDir), 0.0, 1.0);
+    float rimWl = clamp(0.5 + 0.45 * dot(edgeDir, vec2(-ptrDir.y, ptrDir.x)), 0.0, 1.0);
+    vec3 rimCol = mix(vec3(0.95, 0.98, 1.0), spectral_zucconi6(rimWl), 0.55);
+    totalLight += rimCol * outerRim * sideBias * 0.28 * hoverFade;
   }
 
   if (active > 0.001) {
