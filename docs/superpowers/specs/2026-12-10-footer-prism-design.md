@@ -66,3 +66,12 @@ Kerem chose **Approach 1** for its optical fidelity, lightweight footprint, and 
 - Exact WebGL uniform layout, precision fallback (`highp` / `mediump`), and shader clock wrap (`time % 3600`, matching `LivePond.tsx`).
 - How the computer's touch/keyboard button tracks the visible `.sky-footer-art` computer box on resize/layout changes without causing layout shift.
 - Optional dev-only `window.__prism` handle for scripted headless verification (mirroring `window.__pond`).
+
+## 7. Polish Pass Addendum (2026-12-11)
+
+_Approved by Kerem on 2026-12-11 after testing the live A/B mockup (`.superpowers/brainstorm/prism-polish-1796936359/content/polish-compare.html`, Option A)._
+
+- **Illuminated dust motes:** two procedural jittered layers (`cellSize 74` and `118`) drifting gently in the breeze and twinkling subtly, masked strictly by the active beam and rainbow light cone (invisible outside the light and at rest), tinted warm starlight in the incident shaft and local spectral hue inside the rainbow fan.
+- **Staggered CRT phosphor decay & strike pulse:** split the single active envelope into `beamActive` (snappy enter `15.0`, crisp cutoff `9.5` on release), `glowActive` (CRT + rainbow + exit bokeh: enter `10.5`, lingering phosphor afterglow `3.2` on release), and `strikePulse` (fires `1.0` when waking from calm `beamActive < 0.18`, decays at `6.5`, transiently surging impact flare, anamorphic streak, CRT bevel arc, and rainbow throat).
+- **Sharper CRT bevel caustics + airy Day grass harmony:** crisp curved glass bevel refraction arcs hugging the CRT inner rim near entry/exit, delicate CRT phosphor scanline micro-grain (`0.92 + 0.08 * sin(p.y * 0.95)`), and airier Day dispersion (`dayAlpha: 0.68`, `0.14` sunlit lift, and soft attenuation `0.58..1.0` over the shadowed lower grass slope `p.y` `1120..1440`).
+- **Under-the-hood engineering cleanup:** disable unused WebGL MSAA/depth/stencil buffers and size viewport via `gl.drawingBufferWidth/Height`, guard `pow(0, y)` on older WebGL1 drivers, re-observe `.sky-footer-art` across theme swaps, ignore modified OS keyboard shortcuts (`Alt+Space` / `Cmd+Space`) on the computer button, guard `NaN` `dt` and `501px` boundary mapping, and tighten live `prefers-reduced-motion` transitions (`motion-reduce:transition-none`, stop frames when `!running`, handle rapid toggle during `leaving`).
