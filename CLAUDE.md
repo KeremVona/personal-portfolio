@@ -58,7 +58,7 @@ src/sections/Hero.tsx   Hero copy and layout; hero/ holds cloudLogic.ts (pure, t
 src/sections/about/     PondLayer (loads the pond lazily over the painting); pond/swim.ts (pure, tested), pond/renderer.ts (WebGL1), pond/LivePond.tsx
 src/sections/projects/  projectLogic.ts (pure, tested), ProjectCard (a .window), ProjectPanel (native <dialog>; CSS in index.css), art.ts
 src/sections/experience/ experienceLogic.ts (pure, tested; newest first), ExperienceCard (a card on the timeline)
-src/sections/footer/    footerLogic.ts (pure, tested), CopyEmailButton; Footer.tsx is the contact section over the hilltop-computer sky (geometry: .sky-footer in index.css)
+src/sections/footer/    footerLogic.ts (pure, tested), CopyEmailButton, PrismLayer (lazy WebGL1 press-and-hold prism over the computer: prismLogic.ts pure + tested, prismRenderer.ts, LivePrism.tsx); Footer.tsx is the contact section over the hilltop-computer sky (geometry: .sky-footer in index.css)
 src/assets/hero/        Committed sky background (+ portrait crop), the cloud layer and its box (made by scripts/prepare-hero-art.mjs)
 public/                 Résumé PDF (published as is, phone number included, by Kerem's choice), og-image.jpg, favicon, robots.txt
 docs/superpowers/       Specs (decisions) and plans (how each piece was built)
