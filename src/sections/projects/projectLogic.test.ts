@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { PROJECTS } from '../../content/projects'
 import {
+  advanceSlide,
+  createSlideState,
   gridClass,
+  markSlideReady,
   projectLinks,
   sourceLabel,
   stepSlide,
   visibleTags,
+  warmSlides,
 } from './projectLogic'
 
 const REPO = 'https://github.com/example/repo'
@@ -103,5 +107,54 @@ describe('stepSlide', () => {
 
   it('stays at 0 with no slides', () => {
     expect(stepSlide(0, 1, 0)).toBe(0)
+  })
+})
+
+describe('warmSlides', () => {
+  it('adds target indices wrapped into range while keeping previously loaded slides', () => {
+    const first = new Set([0])
+    const second = warmSlides(first, [1, -1], 5)
+    expect([...second].toSorted((a, b) => a - b)).toEqual([0, 1, 4])
+    expect(first.size).toBe(1)
+  })
+
+  it('returns the exact same set when all targets are already loaded', () => {
+    const loaded = new Set([0, 1])
+    expect(warmSlides(loaded, [0, 1, 5], 5)).toBe(loaded)
+  })
+
+  it('leaves the set untouched when count is zero', () => {
+    const loaded = new Set<number>()
+    expect(warmSlides(loaded, [0, 1], 0)).toBe(loaded)
+  })
+})
+
+describe('slide state transitions', () => {
+  it('keeps the previous slide visible until an un-decoded slide finishes loading', () => {
+    const start = createSlideState()
+    const stepped = advanceSlide(start, -1, 5)
+    expect(stepped.index).toBe(4)
+    expect(stepped.shown).toBe(0)
+    expect(stepped.loaded.has(4)).toBe(true)
+
+    const revealed = markSlideReady(stepped, 4)
+    expect(revealed.shown).toBe(4)
+    expect(revealed.ready.has(4)).toBe(true)
+  })
+
+  it('switches immediately when stepping to an already-decoded slide', () => {
+    const start = markSlideReady(createSlideState(), 1)
+    const stepped = advanceSlide(start, 1, 5)
+    expect(stepped.index).toBe(1)
+    expect(stepped.shown).toBe(1)
+  })
+
+  it('ignores late decode events for slides that are no longer current', () => {
+    const s1 = advanceSlide(createSlideState(), -1, 5) // index 4
+    const s2 = advanceSlide(s1, -1, 5) // index 3
+    const afterLateLoad = markSlideReady(s2, 4)
+    expect(afterLateLoad.shown).toBe(0)
+    expect(afterLateLoad.ready.has(4)).toBe(true)
+    expect(markSlideReady(afterLateLoad, 4)).toBe(afterLateLoad)
   })
 })

@@ -7,3 +7,8 @@ export function hashTarget(hash: string): string {
     return raw
   }
 }
+
+/** Skip hash scrolling on reload or back/forward so the browser's scroll restoration wins. */
+export function shouldScrollToHash(navType?: string): boolean {
+  return navType !== 'reload' && navType !== 'back_forward'
+}

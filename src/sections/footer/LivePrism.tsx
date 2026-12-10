@@ -399,7 +399,9 @@ export default function LivePrism({
       else schedule()
     }
 
-    const watcher = new IntersectionObserver(([entry]) => {
+    const watcher = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      if (!entry) return
       onScreen = entry.isIntersecting
       if (!onScreen) clearAndSleep()
       else schedule()

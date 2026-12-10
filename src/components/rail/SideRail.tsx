@@ -5,12 +5,14 @@ import { SECTIONS } from '../../content/sections'
 import { ThemeToggle } from '../ThemeToggle'
 import {
   activeSection,
+  isLightAt,
   labelLayout,
   letterScatter,
   markerY,
   progress,
-  isLightAt,
   progressAt,
+  railInset,
+  sectionAt,
   sectionMarks,
   threadStops,
   type SectionBox,
@@ -35,7 +37,7 @@ const setTone = (el: HTMLElement | null, light: boolean) => {
   if (el && el.dataset.tone !== next) el.dataset.tone = next
 }
 const reducedMotion = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 interface ThreadParts {
   line: HTMLElement | null
@@ -53,17 +55,19 @@ export function SideRail() {
   const [current, setCurrent] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const threadRef = useRef<ThreadParts>({ line: null, seed: null, dots: [] })
+  const stripRef = useRef<HTMLDivElement>(null)
   const hoverRef = useRef<HTMLDivElement>(null)
   const hoverLabelRef = useRef<HTMLSpanElement>(null)
   const labelsRef = useRef<(HTMLAnchorElement | null)[]>([])
-  const phoneRef = useRef<HTMLDivElement>(null)
+  const phoneRef = useRef<HTMLElement>(null)
   const pillRef = useRef<HTMLButtonElement>(null)
   const state = useRef({
     p: 0,
     marker: 0,
+    inset: INSET,
     length: 1,
     max: 1,
-    tops: [0],
+    marks: [0],
     boxes: [] as SectionBox[],
     night: false,
   })
@@ -80,8 +84,8 @@ export function SideRail() {
     )
     /** Whether each label's letters were scattered last frame. */
     const scattered = RAIL.map(() => false)
-    const wideQuery = window.matchMedia('(min-width: 80rem)')
-    const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const wideQuery = window.matchMedia?.('(min-width: 80rem)')
+    const calmQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 
     const update = () => {
       frame = 0
@@ -96,14 +100,18 @@ export function SideRail() {
       })
       const tops = boxes.map((b) => b.top + y)
       const p = progress(y, max)
-      const marker = markerY(p, vh, INSET)
+      const inset = railInset(vh, INSET)
+      const length = Math.max(0, vh - 2 * inset)
+      const marker = markerY(p, vh, inset)
+      const marks = sectionMarks(tops, max)
       const night = doc.dataset.theme === 'night'
       state.current = {
         p,
         marker,
-        length: vh - 2 * INSET,
+        inset,
+        length,
         max,
-        tops,
+        marks,
         boxes,
         night,
       }
@@ -114,14 +122,23 @@ export function SideRail() {
         setCurrent(index)
       }
       // Below 1280px the rail is hidden: the pill only needs the current section.
-      if (!wideQuery.matches) return
+      if (!wideQuery?.matches) return
 
       const tone = (el: HTMLElement | null, at: number) =>
         setTone(el, isLightAt(boxes, at, night, LIGHT))
 
       // The thread takes the colour of the sky behind each stretch of it.
       const { line, dots, seed } = threadRef.current
-      const stops = threadStops(boxes, night, LIGHT, INSET, vh - 2 * INSET)
+      if (line) {
+        line.style.top = `${inset}px`
+        line.style.bottom = `${inset}px`
+      }
+      if (stripRef.current) {
+        const pad = Math.max(0, inset - 6)
+        stripRef.current.style.top = `${pad}px`
+        stripRef.current.style.bottom = `${pad}px`
+      }
+      const stops = threadStops(boxes, night, LIGHT, inset, length)
       const gradient = stops.length
         ? `linear-gradient(${stops.join(', ')})`
         : ''
@@ -129,10 +146,9 @@ export function SideRail() {
         lastGradient = gradient
         line.style.background = gradient
       }
-      const marks = sectionMarks(tops, max)
       dots.forEach((dot, k) => {
         if (!dot) return
-        const at = markerY(marks[k], vh, INSET)
+        const at = markerY(marks[k], vh, inset)
         dot.style.transform = `translate3d(0, ${at}px, 0)`
         dot.dataset.passed = k <= index ? 'true' : 'false'
         tone(dot, at)
@@ -144,14 +160,16 @@ export function SideRail() {
 
       // The labels.
       const big = Math.min(32, Math.max(24, window.innerWidth / 50))
+      const top = Math.min(132, inset)
+      const bottom = Math.max(top + 20, vh - Math.min(56, inset))
       const places = labelLayout(RAIL.length, index, t, {
-        top: 132,
-        bottom: vh - 56,
+        top,
+        bottom,
         small: 22,
         big: big * 1.15,
         scaleSmall: 15 / big,
       })
-      const calm = calmQuery.matches
+      const calm = calmQuery?.matches ?? false
       const resized = big !== lastBig
       lastBig = big
       labelsRef.current.forEach((label, k) => {
@@ -176,11 +194,15 @@ export function SideRail() {
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update)
     }
+    const onWideChange = () => {
+      if (wideQuery?.matches) setMenuOpen(false)
+      schedule()
+    }
     update()
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
-    wideQuery.addEventListener('change', schedule)
-    calmQuery.addEventListener('change', schedule)
+    wideQuery?.addEventListener('change', onWideChange)
+    calmQuery?.addEventListener('change', schedule)
     const resizer = new ResizeObserver(schedule)
     resizer.observe(document.body)
     const themeWatch = new MutationObserver(schedule)
@@ -192,8 +214,8 @@ export function SideRail() {
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
-      wideQuery.removeEventListener('change', schedule)
-      calmQuery.removeEventListener('change', schedule)
+      wideQuery?.removeEventListener('change', onWideChange)
+      calmQuery?.removeEventListener('change', schedule)
       resizer.disconnect()
       themeWatch.disconnect()
     }
@@ -226,17 +248,12 @@ export function SideRail() {
   const show = (clientY: number) => {
     const hover = hoverRef.current
     if (!hover) return
-    const { tops, max } = state.current
-    const { index } = activeSection(
-      tops,
-      at(clientY) * max + window.innerHeight * PROBE,
-    )
-    hover.style.transform = `translate3d(0, ${clientY}px, 0)`
+    const { inset, length, marks, boxes, night } = state.current
+    const clampedY = Math.min(inset + length, Math.max(inset, clientY))
+    const index = sectionAt(marks, at(clampedY))
+    hover.style.transform = `translate3d(0, ${clampedY}px, 0)`
     hover.hidden = false
-    setTone(
-      hover,
-      isLightAt(state.current.boxes, clientY, state.current.night, LIGHT),
-    )
+    setTone(hover, isLightAt(boxes, clampedY, night, LIGHT))
     if (hoverLabelRef.current)
       hoverLabelRef.current.textContent = RAIL[index].label
   }
@@ -280,21 +297,42 @@ export function SideRail() {
       {/* Wide screens: the thread, with a narrow strip around it to hover and click. */}
       <div
         aria-hidden="true"
-        className="fixed inset-y-0 z-40 hidden cursor-pointer touch-none xl:block print:hidden"
+        className="pointer-events-none fixed inset-y-0 z-40 hidden xl:block print:hidden"
         style={{ right: THREAD_X - STRIP / 2, width: STRIP }}
-        onPointerMove={(event) => {
-          show(event.clientY)
-          if (event.buttons === 1) jump(event.clientY, false)
-        }}
-        onPointerLeave={() => {
-          if (hoverRef.current) hoverRef.current.hidden = true
-        }}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId)
-          jump(event.clientY, true)
-        }}
       >
-        <div className="absolute inset-y-0" style={{ right: STRIP / 2 }}>
+        <div
+          ref={stripRef}
+          className="pointer-events-auto absolute inset-x-0 cursor-pointer touch-none"
+          style={{ top: INSET - 6, bottom: INSET - 6 }}
+          onPointerMove={(event) => {
+            show(event.clientY)
+            if (event.buttons & 1) jump(event.clientY, false)
+          }}
+          onPointerLeave={() => {
+            if (hoverRef.current) hoverRef.current.hidden = true
+          }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId)
+            } catch {
+              // Synthetic or already-released pointers cannot be captured.
+            }
+            show(event.clientY)
+            jump(event.clientY, true)
+          }}
+          onPointerUp={(event) => {
+            if (event.pointerType !== 'mouse' && hoverRef.current)
+              hoverRef.current.hidden = true
+          }}
+          onPointerCancel={() => {
+            if (hoverRef.current) hoverRef.current.hidden = true
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-y-0"
+          style={{ right: STRIP / 2 }}
+        >
           {thread}
           <div
             ref={hoverRef}
@@ -325,7 +363,7 @@ export function SideRail() {
             download="Kerem-Can-Bas-Resume.pdf"
             aria-label="Download résumé (PDF)"
             title="Résumé (PDF)"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-ink/20 bg-white/55 hover:bg-white night:border-night-line/50 night:bg-transparent night:hover:bg-cream/10"
+            className="inline-flex size-9 items-center justify-center rounded-full border border-ink/20 bg-white/55 backdrop-blur-sm transition-colors duration-150 hover:bg-white focus-visible:ring-2 focus-visible:ring-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream night:border-night-line/50 night:bg-night-window/45 night:hover:bg-cream/12"
           >
             <Download aria-hidden="true" className="size-4" />
           </a>
@@ -340,7 +378,7 @@ export function SideRail() {
                 href={`#${section.id}`}
                 aria-current={k === current ? 'location' : undefined}
                 className="rail-label pointer-events-auto absolute top-0 flex origin-top-right font-display leading-none font-semibold tracking-[-0.02em] whitespace-pre"
-                style={{ right: THREAD_X * 2 + 8 }}
+                style={{ right: THREAD_X + 28 }}
               >
                 <span className="sr-only">{section.label}</span>
                 {[...section.label].map((letter, j) => (
@@ -360,9 +398,10 @@ export function SideRail() {
       </nav>
 
       {/* Phones and tablets: a section pill that opens the list (after it in tab order). */}
-      <div
+      <nav
         ref={phoneRef}
-        className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 xl:hidden print:hidden"
+        aria-label="Sections"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2 xl:hidden print:hidden"
         onBlur={(event) => {
           // Tabbing away closes the card; focus moving within it does not.
           const next = event.relatedTarget as Node | null
@@ -375,20 +414,20 @@ export function SideRail() {
           aria-expanded={menuOpen}
           aria-controls="rail-menu"
           onClick={() => setMenuOpen((open) => !open)}
-          className="flex cursor-pointer items-center gap-1.5 rounded-full bg-cream/92 py-1.5 pr-4 pl-2.5 font-display text-[0.95rem] font-semibold text-ink shadow-[0_2px_12px_rgb(21_38_74/0.18)] backdrop-blur-sm night:bg-night-card/92 night:text-cream"
+          className="flex cursor-pointer items-center gap-1.5 rounded-full border border-ink/12 bg-cream/92 py-1.5 pr-4 pl-2.5 font-display text-[0.95rem] font-semibold text-ink shadow-[0_2px_14px_rgb(21_38_74/0.18)] backdrop-blur-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream night:border-night-line/28 night:bg-night-card/95 night:text-cream night:shadow-[0_4px_20px_rgb(4_16_34/0.6)]"
         >
           <Seed className="h-6 w-5" />
           <span className="sr-only">Sections, now at </span>
           {RAIL[current].label}
           <ChevronUp
             aria-hidden="true"
-            className={`size-4 opacity-60 transition-transform ${menuOpen ? '' : 'rotate-180'}`}
+            className={`size-4 opacity-60 transition-transform ${menuOpen ? 'rotate-180' : ''}`}
           />
         </button>
         <div
           id="rail-menu"
           hidden={!menuOpen}
-          className="absolute bottom-full left-1/2 mb-2 w-56 -translate-x-1/2 rounded-card bg-cream p-2 text-ink shadow-card night:bg-night-card night:text-cream"
+          className="absolute bottom-full left-1/2 mb-2 w-56 -translate-x-1/2 rounded-card border border-ink/10 bg-cream p-2 text-ink shadow-card night:border-night-line/22 night:bg-night-card night:text-cream night:shadow-[0_12px_32px_rgb(4_16_34/0.65)]"
         >
           <ul>
             {RAIL.map((section, k) => (
@@ -397,7 +436,7 @@ export function SideRail() {
                   href={`#${section.id}`}
                   aria-current={k === current ? 'location' : undefined}
                   onClick={() => setMenuOpen(false)}
-                  className="block rounded-[10px] px-4 py-2.5 font-display font-semibold hover:bg-haze aria-[current]:text-sky-deep night:hover:bg-night-1 night:aria-[current]:text-dandelion"
+                  className="block rounded-[10px] px-4 py-2.5 font-display font-semibold transition-colors duration-150 hover:bg-haze aria-[current]:text-sky-deep night:hover:bg-night-1 night:aria-[current]:text-dandelion"
                 >
                   {section.label}
                 </a>
@@ -409,14 +448,15 @@ export function SideRail() {
             <a
               href={LINKS.resume.href}
               download="Kerem-Can-Bas-Resume.pdf"
-              className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-cream night:bg-cream night:text-night-window"
+              onClick={() => setMenuOpen(false)}
+              className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-cream transition-colors duration-150 hover:bg-ink-soft night:bg-cream night:text-night-window night:hover:bg-white"
             >
               {LINKS.resume.label}
               <Download aria-hidden="true" className="size-4" />
             </a>
           </div>
         </div>
-      </div>
+      </nav>
     </>
   )
 }

@@ -21,7 +21,7 @@ _Last updated: 2026-12-11_
 - From 1280px wide; below that, a section pill at the bottom opens the sections, the sun/moon button and the résumé. At 1024–1279px the names sat on the About text, so those widths get the pill.
 - The browser's scrollbar is hidden from 1280px (the rail does its job).
 - The old top nav and its hide-on-scroll are gone. The hero keeps its 64px top clearance (`TOP_CLEARANCE` in `hero/cloudLogic.ts`), so the cloud didn't move.
-- Known trade-off: at 1280–1440px the big name can touch the right edge of the widest content; a soft glow keeps it readable.
+- From 1280–1535px, `#about`, `#projects` and `#experience` reserve right clearance for the rail's label lane so labels stay clear of cards and text.
 
 **Hero and nav notes:**
 - **Since 2026-11-24 (`specs/2026-11-24-sky-hero-design.md`):** Kerem's computer on a floating cloud (`reference/647386481.png`). `npm run art:hero` cuts the cloud out into its own layer, refills the sky behind it and deepens the sky so the cream copy passes AA (26 sizes measured). The cloud sits about 64% across, clear of the copy (under it on narrow screens), and shies away from a nearby mouse. Before this: a watercolour meadow still (`specs/2026-11-22-hero-still-design.md`).
@@ -32,7 +32,7 @@ _Last updated: 2026-12-11_
 - Kerem's koi watercolour (`reference/671.png`) shown as a tilted print beside short placeholder text and fact pills.
 - **The pond (2026-11-23):** the painting's own koi swim in it, drawn with WebGL over the still painting.
   - **Clicks:** clicking a fish makes it dart out and come back after 2–4s. Clicking the water ripples and scares fish nearby. Enter or Space scares them all.
-  - **Controls:** a pause button; reduced motion, no WebGL or any failure leaves the still painting.
+  - **Controls:** reduced motion, off-screen scrolling, hidden tabs, no WebGL or any failure leave or pause the pond. (The manual pause button was removed at Kerem's request, 2026-12-11.)
   - **Cost:** about 85 KB extra on a phone, loaded after the page.
   - **Code:** `src/sections/about/` (swimming in `pond/swim.ts`, tested; drawing in `pond/renderer.ts`); art from `npm run art:about`.
   - **Changed from the prototype:** fish now brake and turn harder near the edge, because the approved prototype let them drift out of the pond.
@@ -101,7 +101,7 @@ All five sections are built. What's left:
 - **Agriculture project name:** the résumé says "Agricultural Management and Platform"; the site uses "Agricultural Management Platform".
 - **Headline size:** the hero headline is `clamp(2.25rem, 5.6vw, 5.75rem)` in a 62% column, to match the approved mockup. The spec said about 88–92px in a 58% column. He needs to confirm.
 - **Footer image rights:** confirm where `674561874.png` came from and that it may be published.
-- **Pond on real phones:** try the About pond on an iPhone and an Android phone (taps, scrolling over it, the pause button).
+- **Pond on real phones:** try the About pond on an iPhone and an Android phone (taps and scrolling over it).
 - **Hero image rights:** confirm where `647386481.png` came from and that it may be published.
 - **All copy is placeholder.** Kerem rewrites it at the end, including the headline "Rooted in the back end. Blooming on the front."
 
@@ -110,47 +110,29 @@ All five sections are built. What's left:
 **Hero and nav:** the three nav items went with the nav (2026-12-07).
 
 **Side rail:**
-- On windows under about 400px tall the label stacks collide, and under 272px the thread's length goes to zero or below (hover and click maths break). Rare on a 1280px-wide screen.
+- On windows under about 400px tall the label stacks can still crowd. Rare on a 1280px-wide screen.
 - A section missing from the page gets a top of 0 instead of being skipped.
-- The print stylesheet still hides a `header` that no longer exists (index.css, near line 87), and `Footer.tsx` keeps a `scroll-mt-0!` that only fought the old nav's offset.
 - On phones the pill can cover the footer's last line at the very bottom of the page.
 - The theme button on the hero now uses the pale style everywhere (the old nav had a sky variant).
 
-**About:**
-- Content not yet revealed prints invisible. Fix: add `print:opacity-100 print:translate-y-0` to `Reveal`.
-- `useInitialHashScroll` smooth-scrolls on load, and overrides scroll restoration on reload/back. Fix: `behavior: 'instant'`, and skip for `reload`/`back_forward` navigations.
-- The koi `width`/`height` are hardcoded (1200×1599) rather than taken from the image metadata.
-
 **About pond:**
 - The art size is picked once, when the pond loads. If the print grows later (rotating a tablet, widening a window), the pond can look softer than the still painting. Fix: reload the textures when the needed width passes the next size.
-- `poke` takes a `random` parameter it doesn't use. Drop it.
-- `getUniformLocation` runs on every draw call. Cache the locations once (negligible at 5 fish).
-- Pausing freezes a ripple mid-spread. Clear ripples on pause if that looks odd.
 - The frame rate was only measured in headless Chrome, which says nothing about real phones. The real-phone check covers it.
 
 **Projects:**
-- On Windows the open side panel stops 15px short of the right edge (the price of `scrollbar-gutter: stable`, which stops the page jumping). Nearly invisible, since the panel and gutter are both cream.
+- Below 1280px on Windows, the open side panel stops 15px short of the right edge (the price of `scrollbar-gutter: stable`, which stops the page jumping). Nearly invisible, since the panel and gutter are both cream.
 - For when media is added: pause any video when the panel closes; use the first *image* (not `media[0]`) as the card cover; derive the cover `sizes` from the project count; show panel images uncropped (`object-contain`); make content entries go through the sorted-variants helper (thumbnails use `variants[0]` without a srcset).
-- Reopening the same project keeps the last gallery item shown.
-- The 760w bouquet variants are ~190–210 KB (lazy, desktop only).
 - The slide-out is only checked in Chromium. Safari and Firefox should now close cleanly (explicit fixed positioning), but check on an iPhone before launch.
 
 **Experience:**
-- The "is this the wide card?" rule (`featured` + stats) is written in both `Experience.tsx` and `ExperienceCard.tsx`. Fold it into one `isWide()` helper.
-- Linked company names and "Show more" don't look clickable until hovered. Consider a small ↗ after linked names (with "opens in a new tab" for screen readers) and an underline or ▾ on the button.
-- The "Show more" button is only 20px tall. `py-1 -my-1` would give a bigger tap target without moving anything.
 - The content test pins the featured role to Dijital Varlıklar and its exact numbers. That's deliberate for now, but it will need updating if Kerem changes them.
 
 **Footer:**
-- A failed clipboard write (denied permission, some iframes) gives no feedback. Could show "Couldn't copy" for 2s.
 - The image helpers (sort variants, srcset, largest) are repeated in About, Projects and Footer. Move them to one shared module.
-- "Copied ✓": screen readers read the glyph aloud. Wrap it in an `aria-hidden` span.
-- At some odd widths the outermost pixel column of the sky image blends ~20% of the blue background over the grass (the centring lands on a half pixel). Fix: from 901px wide, `width: calc(var(--art-w) + 2px)`.
-- `--text-room` is approximate: at 426–500px wide it crops up to 76px of grass needlessly (23rem would suit that range), and a few sizes at 320px and below overflow by ~19px.
+- A few sizes at 320px and below overflow `--text-room` by ~19px.
 - The sky footer is only checked in Chromium. Check it on an iPhone before launch (container units, `svh`).
 
 **Scaffold:**
 - The deploy workflow's `SITE_URL` guard accepts `http://` and a trailing slash.
 - The Pages permissions could be limited to the deploy job.
 - The résumé filename is repeated in three places.
-- New-tab footer links have no screen-reader cue.

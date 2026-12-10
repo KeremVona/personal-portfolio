@@ -126,13 +126,13 @@ export function Hero() {
         <div className="mt-7 flex flex-wrap gap-3">
           <a
             href="#projects"
-            className="rounded-full bg-cream px-6 py-3 font-medium text-ink hover:bg-white"
+            className="rounded-full bg-cream px-6 py-3 font-medium text-ink transition-colors duration-150 hover:bg-white"
           >
             See my work
           </a>
           <a
             href="#contact"
-            className="rounded-full border-2 border-cream bg-[rgb(34_66_124/0.72)] px-6 py-3 font-medium text-cream backdrop-blur-sm hover:bg-[rgb(34_66_124/0.9)]"
+            className="rounded-full border-2 border-cream bg-[rgb(34_66_124/0.72)] px-6 py-3 font-medium text-cream backdrop-blur-sm transition-colors duration-150 hover:bg-[rgb(34_66_124/0.9)]"
           >
             Get in touch
           </a>

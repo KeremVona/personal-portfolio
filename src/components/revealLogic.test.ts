@@ -1,15 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { anyIntersecting } from './revealLogic'
+import { shouldReveal } from './revealLogic'
 
-describe('anyIntersecting', () => {
+describe('shouldReveal', () => {
   it('reveals when any entry in a batch is in view, not just the first', () => {
     expect(
-      anyIntersecting([{ isIntersecting: false }, { isIntersecting: true }]),
+      shouldReveal([{ isIntersecting: false }, { isIntersecting: true }]),
     ).toBe(true)
   })
 
-  it('stays hidden when nothing in the batch is in view', () => {
-    expect(anyIntersecting([{ isIntersecting: false }])).toBe(false)
-    expect(anyIntersecting([])).toBe(false)
+  it('reveals when an entry has already been scrolled past above the viewport', () => {
+    expect(
+      shouldReveal([
+        {
+          isIntersecting: false,
+          boundingClientRect: { bottom: -120 },
+          rootBounds: { top: 0 },
+        },
+      ]),
+    ).toBe(true)
+  })
+
+  it('stays hidden when every entry is still below the viewport', () => {
+    expect(
+      shouldReveal([
+        {
+          isIntersecting: false,
+          boundingClientRect: { bottom: 1200 },
+          rootBounds: { top: 0 },
+        },
+      ]),
+    ).toBe(false)
+    expect(shouldReveal([{ isIntersecting: false }])).toBe(false)
+    expect(
+      shouldReveal([
+        {
+          isIntersecting: false,
+          boundingClientRect: { bottom: -120 },
+          rootBounds: null,
+        },
+      ]),
+    ).toBe(false)
+    expect(shouldReveal([])).toBe(false)
   })
 })

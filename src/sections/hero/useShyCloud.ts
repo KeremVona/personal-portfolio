@@ -124,7 +124,9 @@ export function useShyCloud(
 
     let visible = false
     const update = () => listen(visible && allowed.matches)
-    const watcher = new IntersectionObserver(([entry]) => {
+    const watcher = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      if (!entry) return
       visible = entry.isIntersecting
       update()
     })

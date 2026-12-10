@@ -1,4 +1,4 @@
-import { Pause, Play } from 'lucide-react'
+import { Pause, Play, X } from 'lucide-react'
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { TAG_LABEL } from '../../components/labelStyle'
@@ -30,8 +30,12 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
   // Where the last press started: a text selection dragged out of the panel ends
   // with a click on the dialog itself, which must not count as a backdrop click.
   const pressedOnBackdrop = useRef(false)
-  // Kept after closing, so the closing slide still shows the content.
-  const [project, setProject] = useState<ProjectItem | null>(null)
+  // Kept after closing, so the closing slide still shows the content; the counter
+  // forces a fresh mount when reopening the same project so slides reset to 1.
+  const [session, setSession] = useState<{
+    project: ProjectItem
+    id: number
+  } | null>(null)
 
   useImperativeHandle(
     ref,
@@ -40,8 +44,10 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
         const dialog = dialogRef.current
         if (!dialog) return
         // Render the new project before the dialog appears, so it never shows the old one.
-        flushSync(() => setProject(next))
-        dialog.showModal()
+        flushSync(() =>
+          setSession((prev) => ({ project: next, id: (prev?.id ?? 0) + 1 })),
+        )
+        if (!dialog.open) dialog.showModal()
         dialog.scrollTop = 0
       },
     }),
@@ -60,13 +66,21 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
       onPointerDown={(event) => {
         pressedOnBackdrop.current = event.target === event.currentTarget
       }}
+      onPointerCancel={() => {
+        pressedOnBackdrop.current = false
+      }}
       onClick={(event) => {
-        if (pressedOnBackdrop.current && event.target === event.currentTarget)
-          close()
+        const wasBackdrop = pressedOnBackdrop.current
+        pressedOnBackdrop.current = false
+        if (wasBackdrop && event.target === event.currentTarget) close()
       }}
     >
-      {project && (
-        <PanelContent key={project.slug} project={project} onClose={close} />
+      {session && (
+        <PanelContent
+          key={`${session.project.slug}-${session.id}`}
+          project={session.project}
+          onClose={close}
+        />
       )}
     </dialog>
   )
@@ -84,14 +98,16 @@ function PanelContent({
   return (
     <div className="flex min-h-full flex-col">
       {/* Sticky, so the close box stays in reach after scrolling a long phone sheet. */}
-      <div className="window-bar sticky top-0 z-10 h-10!">
+      <div className="window-bar sticky top-0 z-10 h-10">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
           className="-ml-1.5 grid size-10 cursor-pointer place-items-center focus-visible:outline-offset-[-6px]"
         >
-          <span className="window-close" />
+          <span className="window-close window-close-interactive grid place-items-center">
+            <X aria-hidden="true" className="size-2.5 stroke-[2.5]" />
+          </span>
         </button>
         <span aria-hidden="true" className="window-title">
           {project.slug}
@@ -108,8 +124,7 @@ function PanelContent({
           {project.description}
         </p>
 
-        {/* Keyed so the next project starts at its first screenshot. */}
-        <Gallery key={project.slug} project={project} />
+        <Gallery project={project} />
 
         {project.clips && project.clips.length > 0 && (
           <>
@@ -151,11 +166,12 @@ function PanelContent({
               rel="noreferrer"
               className={
                 link.primary
-                  ? 'bg-ink px-5 py-2.5 text-sm font-medium text-cream hover:bg-ink-soft night:text-night-window'
-                  : 'border-2 border-ink px-5 py-2.5 text-sm font-medium text-ink hover:bg-white/70 night:hover:bg-cream/10'
+                  ? 'bg-ink px-5 py-2.5 text-sm font-medium text-cream transition-colors duration-150 hover:bg-ink-soft night:text-night-window'
+                  : 'border-2 border-(--window-line) px-5 py-2.5 text-sm font-medium text-ink transition-colors duration-150 hover:bg-white/70 night:hover:bg-cream/10'
               }
             >
               {link.label}
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
           ))}
           {!project.repoUrl && (
@@ -180,7 +196,7 @@ function Gallery({ project }: { project: ProjectItem }) {
         slides={images}
         label={`${project.name} screenshots`}
         sizes={MEDIA_SIZES}
-        className="mt-6 aspect-[16/10] border-2 border-ink"
+        className="mt-6 aspect-[16/10] border-2 border-(--window-line)"
       />
     )
 
@@ -189,7 +205,7 @@ function Gallery({ project }: { project: ProjectItem }) {
       {current ? (
         <MediaItem item={current} />
       ) : (
-        <MediaPlaceholder className="aspect-video border-2 border-ink" />
+        <MediaPlaceholder className="aspect-video border-2 border-(--window-line)" />
       )}
       {media.length > 1 && (
         <div className="mt-2 grid grid-cols-4 gap-2">
@@ -200,7 +216,7 @@ function Gallery({ project }: { project: ProjectItem }) {
               aria-label={`Show ${item.alt}`}
               aria-pressed={i === index}
               onClick={() => setIndex(i)}
-              className="cursor-pointer overflow-hidden ring-sky-deep ring-offset-2 aria-pressed:ring-2"
+              className="cursor-pointer overflow-hidden ring-sky-deep ring-offset-2 ring-offset-paper aria-pressed:ring-2"
             >
               <img
                 src={item.kind === 'image' ? item.variants[0].src : item.poster}
@@ -225,7 +241,7 @@ function MediaItem({ item }: { item: ProjectMedia }) {
         preload="none"
         poster={item.poster}
         aria-label={item.alt}
-        className="aspect-video w-full border-2 border-ink bg-ink"
+        className="aspect-video w-full border-2 border-(--window-line) bg-ink"
       >
         <source src={item.src} type="video/mp4" />
       </video>
@@ -242,7 +258,7 @@ function MediaItem({ item }: { item: ProjectMedia }) {
       alt={item.alt}
       loading="lazy"
       decoding="async"
-      className="aspect-video w-full border-2 border-ink object-cover"
+      className="aspect-video w-full border-2 border-(--window-line) object-cover"
     />
   )
 }
@@ -261,7 +277,7 @@ function Clip({ clip }: { clip: ProjectClip }) {
   )
   return (
     <figure>
-      <div className="relative border-2 border-ink bg-white">
+      <div className="relative border-2 border-(--window-line) bg-paper">
         <img
           src={playing ? clip.src : clip.still}
           width={clip.width}

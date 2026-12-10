@@ -82,6 +82,13 @@ export function labelLayout(
 export const progress = (scrollY: number, maxScroll: number) =>
   maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0
 
+/**
+ * Thread inset from top and bottom of the viewport, shrunk on very short windows
+ * so the thread always keeps a positive span.
+ */
+export const railInset = (height: number, preferred: number, minSpan = 64) =>
+  Math.max(0, Math.min(preferred, (height - minSpan) / 2))
+
 /** Where the "you are here" line sits: it travels down the rail as you scroll. */
 export const markerY = (p: number, height: number, inset: number) =>
   inset + p * (height - 2 * inset)
@@ -95,11 +102,18 @@ export const progressAt = (
   p: number,
   marker: number,
   length: number,
-) => Math.min(1, Math.max(0, p + (y - marker) / length))
+) => (length <= 0 ? p : Math.min(1, Math.max(0, p + (y - marker) / length)))
 
 /** Each section's place on the thread: the progress at which scrolling reaches it. */
 export const sectionMarks = (tops: readonly number[], maxScroll: number) =>
   tops.map((top) => progress(top, maxScroll))
+
+/** Which section a point `p` (0–1) on the thread belongs to, matching the dots. */
+export function sectionAt(marks: readonly number[], p: number): number {
+  let index = 0
+  for (let i = 1; i < marks.length; i++) if (marks[i] <= p + 1e-6) index = i
+  return index
+}
 
 /**
  * Where each letter of an incoming label starts, like seeds on a breeze: off to the
@@ -152,6 +166,7 @@ export function threadStops(
   inset: number,
   span: number,
 ): string[] {
+  if (span <= 0) return []
   const at = (y: number) => Math.min(1, Math.max(0, (y - inset) / span))
   const pct = (f: number) => `${+(f * 100).toFixed(2)}%`
   return boxes.flatMap((box) => {

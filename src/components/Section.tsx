@@ -34,7 +34,7 @@ export function Section({
       {decoration}
       {/* Positioned when there's decoration, so the content paints above it. */}
       <div
-        className={`mx-auto max-w-6xl px-4 sm:px-6 ${decoration ? 'relative' : ''}`}
+        className={`section-inner mx-auto max-w-6xl px-4 sm:px-6 ${decoration ? 'relative' : ''}`}
       >
         {heading}
         {children && <div className={heading ? 'mt-6' : ''}>{children}</div>}

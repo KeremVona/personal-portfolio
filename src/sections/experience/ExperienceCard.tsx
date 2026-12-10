@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { TAG_LABEL } from '../../components/labelStyle'
@@ -33,9 +34,13 @@ export function ExperienceCard({ item }: { item: ExperienceItem }) {
                 href={item.companyUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-sky-deep hover:underline"
+                className="inline-flex items-baseline gap-1 underline decoration-ink/35 decoration-1 underline-offset-4 transition-colors duration-150 hover:text-sky-deep hover:decoration-sky-deep"
               >
                 {item.company}
+                <span aria-hidden="true" className="text-[0.8em] text-sky-deep">
+                  ↗
+                </span>
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             ) : (
               item.company
@@ -92,9 +97,13 @@ export function ExperienceCard({ item }: { item: ExperienceItem }) {
             aria-expanded={expanded}
             aria-controls={moreId}
             onClick={toggle}
-            className="mt-1.5 cursor-pointer text-[13px] font-medium text-sky-deep hover:underline"
+            className="-mx-1.5 mt-0 -mb-1.5 inline-flex cursor-pointer items-center gap-1 px-1.5 py-2 text-[13px] font-medium text-sky-deep transition-colors duration-150 hover:underline"
           >
             {expanded ? 'Show less' : `Show ${hidden.length} more`}
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-3.5 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+            />
           </button>
         </>
       )}

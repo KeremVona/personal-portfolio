@@ -84,13 +84,6 @@
     outline-color: var(--color-cream);
   }
 
-  /* The fixed nav would print cream on white at the top of the page. */
-  @media print {
-    header {
-      display: none;
-    }
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     html {
       scroll-behavior: smooth;
@@ -201,72 +194,88 @@
       }
     }
   }
-}
 
-/*
- * Projects as classic '80s computer windows: hard ink outline, square corners, a flat
- * offset shadow, and a pinstriped title bar. The look stays in Projects only.
- * See docs/superpowers/specs/2026-11-24-sky-redesign-design.md §6.
- */
-.window {
-  border: 2px solid var(--window-line);
-  border-radius: 0;
-  background: var(--color-paper);
-  box-shadow: 5px 5px 0 var(--color-ink);
-}
-
-@media (prefers-reduced-motion: no-preference) {
+  /*
+   * Projects as classic '80s computer windows: hard ink outline, square corners, a flat
+   * offset shadow, and a pinstriped title bar. The look stays in Projects only.
+   * Layered in components so utilities like `sticky` and `h-10` on .window-bar win cleanly.
+   * See docs/superpowers/specs/2026-11-24-sky-redesign-design.md §6.
+   */
   .window {
+    border: 2px solid var(--window-line);
+    border-radius: 0;
+    background: var(--color-paper);
+    box-shadow: 5px 5px 0 var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .window {
+      transition:
+        translate 150ms ease-out,
+        box-shadow 150ms ease-out;
+    }
+
+    .window:hover,
+    .window:has(:focus-visible) {
+      translate: -2px -2px;
+      box-shadow: 7px 7px 0 var(--color-ink);
+    }
+  }
+
+  .window-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 6px;
+    border-bottom: 2px solid var(--window-line);
+    background:
+      repeating-linear-gradient(
+          var(--color-paper) 0 2px,
+          var(--window-line) 2px 3px
+        )
+        0 5px / 100% calc(100% - 10px) no-repeat,
+      var(--color-paper);
+  }
+
+  .window-close {
+    position: relative;
+    z-index: 1;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--window-line);
+    background: var(--color-paper);
+    /* The paper gap around the box, as on the real thing. */
+    box-shadow: 0 0 0 3px var(--color-paper);
+  }
+
+  .window-close-interactive {
+    width: 16px;
+    height: 16px;
+    color: var(--window-line);
     transition:
-      translate 150ms ease-out,
-      box-shadow 150ms ease-out;
+      background-color 150ms ease,
+      color 150ms ease;
   }
 
-  .window:hover,
-  .window:has(:focus-visible) {
-    translate: -2px -2px;
-    box-shadow: 7px 7px 0 var(--color-ink);
+  button:hover > .window-close-interactive,
+  button:active > .window-close-interactive {
+    background: var(--window-line);
+    color: var(--color-paper);
   }
-}
 
-.window-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 6px;
-  border-bottom: 2px solid var(--window-line);
-  background:
-    repeating-linear-gradient(
-        var(--color-paper) 0 2px,
-        var(--window-line) 2px 3px
-      )
-      0 5px / 100% calc(100% - 10px) no-repeat,
-    var(--color-paper);
-}
-
-.window-close {
-  position: relative;
-  z-index: 1;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--window-line);
-  background: var(--color-paper);
-  /* The paper gap around the box, as on the real thing. */
-  box-shadow: 0 0 0 3px var(--color-paper);
-}
-
-.window-title {
-  position: absolute;
-  left: 50%;
-  max-width: calc(100% - 64px);
-  overflow: hidden;
-  padding: 0 8px;
-  background: var(--color-paper);
-  font: 700 12px/1 var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  translate: -50%;
+  .window-title {
+    position: absolute;
+    left: 50%;
+    max-width: calc(100% - 64px);
+    overflow: hidden;
+    padding: 0 8px;
+    background: var(--color-paper);
+    font: 700 12px/1 var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    translate: -50%;
+  }
 }
 
 /* Keep the page still behind an open panel, without a sideways jump. */
@@ -318,14 +327,27 @@ html:has(.project-panel[open]) {
   user-select: none;
 }
 
+/* Avoid a half-pixel blue seam on the outermost column at odd viewport widths. */
+@media (min-width: 901px) {
+  .sky-footer-art {
+    width: calc(var(--art-w) + 2px);
+  }
+}
+
 /* Phones get the square centre crop from <picture>. */
 @media (max-width: 500px) {
   .sky-footer {
-    --text-room: 27rem; /* the text and buttons wrap */
+    --text-room: 23rem;
   }
 
   .sky-footer-art {
     width: var(--art-h);
+  }
+}
+
+@media (max-width: 425px) {
+  .sky-footer {
+    --text-room: 27rem; /* the text and buttons wrap */
   }
 }
 
@@ -505,42 +527,43 @@ html[data-theme='night'].at-footer {
   background: linear-gradient(var(--color-night-3), var(--color-night-footer));
 }
 
-/* Each window glows faintly in one of the TV's colours instead of its hard shadow. */
-[data-theme='night'] .window {
-  --glow: rgb(124 237 249 / 0.32);
-  box-shadow:
-    0 0 18px var(--glow),
-    0 0 4px rgb(201 219 235 / 0.35);
-}
-
-[data-theme='night'] li:nth-child(4n + 2) .window {
-  --glow: rgb(235 113 246 / 0.3);
-}
-
-[data-theme='night'] li:nth-child(4n + 3) .window {
-  --glow: rgb(251 242 110 / 0.26);
-}
-
-[data-theme='night'] li:nth-child(4n) .window {
-  --glow: rgb(127 237 116 / 0.28);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-theme='night'] .window:hover,
-  [data-theme='night'] .window:has(:focus-visible) {
+@layer components {
+  /* Each window glows faintly in one of the TV's colours instead of its hard shadow. */
+  [data-theme='night'] .window {
+    --glow: rgb(124 237 249 / 0.32);
     box-shadow:
-      0 0 26px var(--glow),
-      0 0 6px rgb(201 219 235 / 0.45);
+      0 0 18px var(--glow),
+      0 0 4px rgb(201 219 235 / 0.35);
   }
+
+  [data-theme='night'] li:nth-child(4n + 2) .window {
+    --glow: rgb(235 113 246 / 0.3);
+  }
+
+  [data-theme='night'] li:nth-child(4n + 3) .window {
+    --glow: rgb(251 242 110 / 0.26);
+  }
+
+  [data-theme='night'] li:nth-child(4n) .window {
+    --glow: rgb(127 237 116 / 0.28);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-theme='night'] .window:hover,
+    [data-theme='night'] .window:has(:focus-visible) {
+      box-shadow:
+        0 0 26px var(--glow),
+        0 0 6px rgb(201 219 235 / 0.45);
+    }
+  }
+}
+
+[data-theme='night'] .timeline-dot {
+  border-color: var(--color-night-3);
 }
 
 [data-theme='night'] .timeline-dot[data-now] {
   box-shadow: 0 0 10px var(--color-dandelion);
-}
-
-/* Sky blue is too dark on the night nav bar. */
-[data-theme='night'] header :focus-visible {
-  outline-color: var(--color-cream);
 }
 
 .hero-fade {
@@ -731,13 +754,18 @@ html[data-theme='night'].at-footer {
   }
 }
 
-/* On wide screens the rail is the scrollbar, so the browser's own one goes. */
-@media (min-width: 80rem) {
-  html {
+/* On wide screens the rail is the scrollbar, so the browser's own one goes,
+   and the content sections keep clear of the rail's label lane at 1280–1535px. */
+@media screen and (min-width: 80rem) {
+  html,
+  html:has(.project-panel[open]) {
     scrollbar-width: none;
     scrollbar-gutter: auto;
   }
   html::-webkit-scrollbar {
     display: none;
+  }
+  :is(#about, #projects, #experience) > .section-inner {
+    padding-right: max(1.5rem, calc(13.75rem - (100vw - 72rem) / 2));
   }
 }

@@ -5,6 +5,8 @@ import {
   labelLayout,
   letterScatter,
   progress,
+  railInset,
+  sectionAt,
   sectionMarks,
   progressAt,
   isLightAt,
@@ -73,6 +75,36 @@ describe('progress', () => {
   it('maps a point on the rail back to progress', () => {
     expect(progressAt(300, 0.5, 200, 1000)).toBeCloseTo(0.6)
   })
+
+  it('keeps the current progress when the thread has zero or negative span', () => {
+    expect(progressAt(300, 0.4, 200, 0)).toBe(0.4)
+    expect(progressAt(300, 0.4, 200, -40)).toBe(0.4)
+  })
+})
+
+describe('railInset', () => {
+  it('keeps the preferred inset on normal screens', () => {
+    expect(railInset(900, 136)).toBe(136)
+  })
+
+  it('shrinks on short windows so the thread keeps a positive span', () => {
+    expect(railInset(272, 136)).toBe(104)
+    expect(railInset(200, 136)).toBe(68)
+    expect(railInset(40, 136)).toBe(0)
+  })
+})
+
+describe('sectionAt', () => {
+  const marks = [0, 0.25, 0.5, 0.85, 1]
+
+  it('matches the section dots along the thread', () => {
+    expect(sectionAt(marks, 0)).toBe(0)
+    expect(sectionAt(marks, 0.24)).toBe(0)
+    expect(sectionAt(marks, 0.25)).toBe(1)
+    expect(sectionAt(marks, 0.84)).toBe(2)
+    expect(sectionAt(marks, 0.99)).toBe(3)
+    expect(sectionAt(marks, 1)).toBe(4)
+  })
 })
 
 describe('letterScatter', () => {
@@ -134,5 +166,10 @@ describe('threadStops', () => {
   it('is all cream at night', () => {
     const stops = threadStops(BOXES, true, LIGHT, 100, 800)
     expect(stops.every((stop) => stop.startsWith(CREAM))).toBe(true)
+  })
+
+  it('returns no stops when the thread has no positive span', () => {
+    expect(threadStops(BOXES, false, LIGHT, 136, 0)).toEqual([])
+    expect(threadStops(BOXES, false, LIGHT, 136, -20)).toEqual([])
   })
 })

@@ -45,9 +45,10 @@ export function Footer() {
     const footer = ref.current
     if (!footer || !('IntersectionObserver' in window)) return
     const root = document.documentElement
-    const observer = new IntersectionObserver(([entry]) =>
-      root.classList.toggle('at-footer', entry.isIntersecting),
-    )
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      if (entry) root.classList.toggle('at-footer', entry.isIntersecting)
+    })
     observer.observe(footer)
     return () => {
       observer.disconnect()
@@ -67,7 +68,7 @@ export function Footer() {
       <div ref={skyRef} className={`sky-footer ${cursorClass}`}>
         <Section
           id="contact"
-          className="relative z-10 scroll-mt-0! pt-12 pb-0 text-center sm:pt-12 sm:pb-0"
+          className="relative z-10 pt-12 pb-0 text-center sm:pt-12 sm:pb-0"
           heading={
             <SectionHeading
               id="contact"
@@ -85,7 +86,7 @@ export function Footer() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <a
                 href={LINKS.email.href}
-                className="inline-flex max-w-full items-center gap-2 rounded-full bg-cream px-5 py-3 font-medium text-ink hover:bg-white"
+                className="inline-flex max-w-full items-center gap-2 rounded-full bg-cream px-5 py-3 font-medium text-ink transition-colors duration-150 hover:bg-white"
               >
                 <Mail aria-hidden="true" size={18} className="shrink-0" />
                 <span className="min-w-0 wrap-anywhere">{PROFILE.email}</span>
@@ -106,9 +107,12 @@ export function Footer() {
                           ? 'Kerem-Can-Bas-Resume.pdf'
                           : undefined
                       }
-                      className="underline decoration-cream/65 decoration-2 underline-offset-4 hover:decoration-cream"
+                      className="underline decoration-cream/65 decoration-2 underline-offset-4 transition-colors duration-150 hover:decoration-cream"
                     >
                       {link === LINKS.resume ? 'Résumé (PDF)' : link.label}
+                      {external && (
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      )}
                     </a>
                   </li>
                 )

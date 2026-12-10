@@ -42,8 +42,10 @@ const PAIRS: [string, string[]][] = [
       'night-window',
     ],
   ],
-  ['night-link', ['night-1', 'night-card', 'night-window']],
+  ['night-link', ['night-1', 'night-card', 'night-window', 'night-chip']],
   ['night-line', ['night-window', 'night-card']],
+  ['night-soft', ['night-1', 'night-2', 'night-card', 'night-window']],
+  ['dandelion', ['night-card', 'night-1']],
 ]
 
 describe('palette', () => {

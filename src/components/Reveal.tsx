@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { anyIntersecting } from './revealLogic'
+import { shouldReveal } from './revealLogic'
 
 interface RevealProps {
   children: ReactNode
@@ -21,11 +21,11 @@ export function Reveal({ children, delay = 0, className = '' }: RevealProps) {
   useEffect(() => {
     const element = ref.current
     if (!element || shown) return
-    // Fires once the top of the element is in the lower 85% of the viewport,
+    // Fires once the top of the element enters the upper 85% of the viewport,
     // so tall content reveals too.
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!anyIntersecting(entries)) return
+        if (!shouldReveal(entries)) return
         setShown(true)
         observer.disconnect()
       },
@@ -39,7 +39,7 @@ export function Reveal({ children, delay = 0, className = '' }: RevealProps) {
     <div
       ref={ref}
       data-reveal={shown ? 'shown' : 'hidden'}
-      className={`${className} transition-[opacity,translate] duration-[600ms] ease-out motion-reduce:translate-y-0 ${shown ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'}`}
+      className={`${className} transition-[opacity,translate] duration-[600ms] ease-out motion-reduce:translate-y-0 print:translate-y-0 print:opacity-100 ${shown ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'}`}
       style={shown && delay ? { transitionDelay: `${delay}s` } : undefined}
     >
       {children}

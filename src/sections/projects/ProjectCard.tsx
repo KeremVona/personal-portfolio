@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { TAG_LABEL } from '../../components/labelStyle'
 import type { ProjectItem } from '../../content/types'
 import { largest, srcSet } from './art'
@@ -18,12 +19,17 @@ interface ProjectCardProps {
  * covers the card.
  */
 export function ProjectCard({ project, onOpen }: ProjectCardProps) {
+  const [held, setHeld] = useState(false)
   const cover = project.media[0]
   const images = project.media.filter((item) => item.kind === 'image')
   const { shown, extra } = visibleTags(project.stack)
 
   return (
-    <article className="window relative flex h-full flex-col has-[h3_button:focus-visible]:outline-2 has-[h3_button:focus-visible]:outline-offset-4 has-[h3_button:focus-visible]:outline-sky-deep">
+    <article
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      className="window relative flex h-full flex-col has-[h3_button:focus-visible]:outline-2 has-[h3_button:focus-visible]:outline-offset-4 has-[h3_button:focus-visible]:outline-sky-deep"
+    >
       <div className="window-bar" aria-hidden="true">
         <span className="window-close" />
         <span className="window-title">{project.slug}</span>
@@ -33,6 +39,7 @@ export function ProjectCard({ project, onOpen }: ProjectCardProps) {
           slides={images}
           label={`${project.name} screenshots`}
           sizes={COVER_SIZES}
+          held={held}
           className="aspect-[16/10]"
         />
       ) : cover?.kind === 'image' ? (
