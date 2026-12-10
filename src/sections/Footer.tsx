@@ -14,6 +14,7 @@ import { PROFILE } from '../content/profile'
 import { sectionLabel } from '../content/sections'
 import { useTheme } from '../theme/useTheme'
 import { CopyEmailButton } from './footer/CopyEmailButton'
+import { PrismLayer } from './footer/PrismLayer'
 
 const byWidth = (meta: ImagetoolsMetadata | ImagetoolsMetadata[]) =>
   (Array.isArray(meta) ? meta : [meta]).toSorted((a, b) => a.width - b.width)
@@ -35,6 +36,7 @@ const LINK_ROW = [LINKS.linkedin, LINKS.github, LINKS.resume]
  */
 export function Footer() {
   const ref = useRef<HTMLElement>(null)
+  const skyRef = useRef<HTMLDivElement>(null)
   const { theme } = useTheme()
   // While the footer is on screen, the overscroll bounce under it is sky, not cream.
   useEffect(() => {
@@ -53,7 +55,7 @@ export function Footer() {
 
   return (
     <footer ref={ref} className="text-cream">
-      <div className="sky-footer">
+      <div ref={skyRef} className="sky-footer">
         <Section
           id="contact"
           className="relative z-10 scroll-mt-0! pt-12 pb-0 text-center sm:pt-12 sm:pb-0"
@@ -135,6 +137,7 @@ export function Footer() {
             </picture>
           )}
         </ThemedLayers>
+        <PrismLayer footerRef={skyRef} theme={theme} />
       </div>
     </footer>
   )
