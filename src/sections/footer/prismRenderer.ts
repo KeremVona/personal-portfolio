@@ -129,24 +129,22 @@ void main() {
   float outsideCasing = smoothstep(-3.0, 6.0, dCasing);
   float insideCrt = 1.0 - smoothstep(-6.0, 4.0, dCrt);
 
-  vec3 col = vec3(0.0);
-  float alpha = 0.0;
+  vec3 totalLight = vec3(0.0);
 
   // 1. Subtle CRT glass sheen when hovering near the computer.
   if (hover > 0.001 && insideCrt > 0.001) {
     vec2 relP = (pointer - CRT_C) / CRT_H;
     vec2 rel = (p - CRT_C) / CRT_H;
     float diag = dot(rel - relP * 0.28, normalize(vec2(0.75, 0.66)));
-    float sheen = exp(-diag * diag * 11.0) * 0.20 + exp(-diag * diag * 45.0) * 0.14;
-    float rim = smoothstep(-16.0, -1.0, dCrt) * insideCrt;
+    float sheen = exp(-diag * diag * 10.0) * 0.28 + exp(-diag * diag * 42.0) * 0.22;
+    float rim = smoothstep(-18.0, -1.0, dCrt) * insideCrt;
     vec3 hintCol = mix(
       vec3(0.95, 0.98, 1.0),
       spectral_zucconi6(clamp(0.5 + diag * 0.55, 0.0, 1.0)),
-      0.28
+      0.34
     );
-    float hintAmt = (sheen + rim * 0.22) * hover * (1.0 - active * 0.6);
-    col += hintCol * hintAmt * mix(0.85, 1.0, night);
-    alpha = max(alpha, hintAmt * mix(0.65, 0.85, night));
+    float hintAmt = (sheen + rim * 0.28) * hover * (1.0 - active * 0.6);
+    totalLight += hintCol * hintAmt;
   }
 
   if (active > 0.001) {
@@ -178,7 +176,6 @@ void main() {
     vec3 flareCol = vec3(1.0, 0.98, 0.95);
 
     vec3 bokehCol = vec3(0.0);
-    float bokehA = 0.0;
     for (int i = 0; i < 4; i++) {
       float fi = float(i);
       float drift = sin(time * (0.45 + fi * 0.12) + fi * 2.1) * 14.0;
@@ -196,12 +193,10 @@ void main() {
       vec3 tint = spectral_zucconi6(fract(0.18 + fi * 0.24 + time * 0.02));
       float bAmt = disc * 0.14 * BOKEH_STR * active * mix(0.45, 1.0, night);
       bokehCol += mix(vec3(1.0), tint, 0.72) * bAmt;
-      bokehA = max(bokehA, bAmt);
     }
 
     // 4. Internal CRT glass refraction, bezel rainbow glints and screen bloom.
     vec3 crtCol = vec3(0.0);
-    float crtA = 0.0;
     if (insideCrt > 0.001) {
       float hSeg = segProj(p, entry, exitPt);
       vec2 segVec = exitPt - entry;
@@ -222,17 +217,12 @@ void main() {
       vec3 rimSpec = spectral_zucconi6(clamp(0.15 + 0.7 * rimPhase, 0.0, 1.0));
       float crtCenterGlow = exp(-length((p - CRT_C) / CRT_H) * 1.15) * CRT_BLOOM;
 
-      float cAmt =
-        (beamInEnv * 0.42 * CRT_CAUSTIC + rimGlint * CRT_CAUSTIC + crtCenterGlow * 0.42) *
-        insideCrt *
-        active;
       crtCol =
         (inSpec * beamInEnv * 0.48 * CRT_CAUSTIC +
           rimSpec * rimGlint * 0.72 * CRT_CAUSTIC +
           mix(vec3(0.85, 0.93, 1.0), inSpec, 0.5) * crtCenterGlow * 0.45) *
         insideCrt *
         active;
-      crtA = clamp(cAmt, 0.0, 0.88);
     }
 
     // 5. Refracted iridescent rainbow fan emerging from exitPt along dirOut.
@@ -263,28 +253,35 @@ void main() {
     float fanEnergy = (envCore + envGlow) * distFade * outMask * FAN_INT * topSafe * active;
     vec3 fanCol = spec * fanEnergy;
 
-    vec3 totalLight = beamCol * beamVal + flareCol * flareVal + bokehCol + crtCol + fanCol;
-    vec3 mapped = 1.0 - exp(-totalLight * mix(1.25, 1.35, night));
-
-    if (night > 0.5) {
-      float aNight = clamp(max(max(mapped.r, mapped.g), mapped.b) * 1.15, 0.0, 1.0);
-      col = mapped;
-      alpha = max(alpha, aNight);
-    } else {
-      float fanLum = clamp(
-        (envCore * 0.95 + envGlow * 0.4) * distFade * outMask * topSafe * active * DAY_ALPHA,
-        0.0,
-        0.92
-      );
-      float beamLum = clamp((beamVal * 0.92 + flareVal * 0.85) * 0.95, 0.0, 0.96);
-      float aDay = clamp(max(max(fanLum, beamLum), max(crtA * 0.72, bokehA)), 0.0, 0.96);
-      float luma = dot(mapped, vec3(0.299, 0.587, 0.114));
-      col = clamp(mix(vec3(luma), mapped, 1.22), 0.0, 1.0);
-      alpha = max(alpha, aDay);
-    }
+    totalLight += beamCol * beamVal + flareCol * flareVal + bokehCol + crtCol + fanCol;
   }
 
-  gl_FragColor = vec4(col * alpha, alpha);
+  float peak = max(totalLight.r, max(totalLight.g, totalLight.b));
+  if (peak <= 0.0005) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+
+  if (night > 0.5) {
+    // Night uses CSS mix-blend-mode: screen; output valid premultiplied luminous RGB.
+    vec3 mapped = 1.0 - exp(-totalLight * 1.35);
+    float aNight = clamp(max(mapped.r, max(mapped.g, mapped.b)), 0.0, 1.0);
+    gl_FragColor = vec4(mapped, aNight);
+  } else {
+    // Day uses normal alpha compositing: keep pure unpremultiplied hue separate from
+    // opacity so soft beam/rainbow edges feather brightly over blue sky with no dark fringe.
+    vec3 pure = totalLight / max(peak, 0.0001);
+    float hotWhite = smoothstep(0.95, 2.4, peak);
+    vec3 dayColor = mix(pure, vec3(1.0), hotWhite * 0.72);
+    float luma = dot(dayColor, vec3(0.299, 0.587, 0.114));
+    dayColor = clamp(mix(vec3(luma), dayColor, 1.15), 0.0, 1.0);
+    float aDay = clamp(
+      (1.0 - exp(-peak * 1.05)) * mix(DAY_ALPHA, 0.96, hotWhite),
+      0.0,
+      0.96
+    );
+    gl_FragColor = vec4(dayColor * aDay, aDay);
+  }
 }`
 
 function compileShader(

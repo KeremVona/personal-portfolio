@@ -39,6 +39,11 @@ describe('prism WebGL1 shaders', () => {
     const uniforms = [...FRAGMENT.matchAll(/uniform\s+\w+\s+(\w+)/g)]
     expect(uniforms.length).toBeLessThanOrEqual(16)
   })
+
+  it('separates unpremultiplied Day chromatic hue from opacity to avoid dark fringes', () => {
+    expect(FRAGMENT).toContain('vec3 pure = totalLight / max(peak, 0.0001);')
+    expect(FRAGMENT).not.toContain('gl_FragColor = vec4(col * alpha, alpha);')
+  })
 })
 
 describe('createPrismRenderer fallback', () => {
