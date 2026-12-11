@@ -124,3 +124,33 @@ export function markSlideReady(state: SlideState, slide: number): SlideState {
     ready,
   }
 }
+
+/** Jumps directly to a target slide (e.g. from a thumbnail or lightbox sync). */
+export function jumpToSlide(
+  state: SlideState,
+  target: number,
+  count: number,
+): SlideState {
+  if (count <= 0) return state
+  const next = stepSlide(target, 0, count)
+  if (next === state.index && state.loaded.has(next)) return state
+  return {
+    index: next,
+    shown: state.ready.has(next) ? next : state.shown,
+    loaded: warmSlides(state.loaded, [next, next + 1, next - 1], count),
+    ready: state.ready,
+  }
+}
+
+/**
+ * Classifies a pointer drag as a next (+1), previous (-1), or ignored (0) swipe.
+ * Rejects short taps and mostly-vertical gestures so scrolling never misfires.
+ */
+export function swipeDirection(
+  dx: number,
+  dy: number,
+  threshold = 48,
+): -1 | 0 | 1 {
+  if (Math.abs(dx) < threshold || Math.abs(dx) <= Math.abs(dy) * 1.2) return 0
+  return dx < 0 ? 1 : -1
+}

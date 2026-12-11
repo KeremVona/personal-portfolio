@@ -45,11 +45,13 @@ _Last updated: 2026-12-11_
 **Projects notes:**
 - A card grid (up to three columns, never more columns than projects). Each card opens a native `<dialog>`: a side panel on desktop, a bottom sheet on phones.
 - **Since 2026-11-24 (sky redesign):** each project is a classic '80s computer window (pinstriped title bar, hard ink outline, flat offset shadow), and the panel matches. The painted corner bouquets were removed at Kerem's request.
+- **Lightbox & gallery polish (2026-12-11, `specs/2026-12-11-projects-lightbox-and-experience-timeline-design.md`):** panel screenshots and "In action" clips open in a stacked Classic Mac Window lightbox (`MediaLightbox.tsx`, native `<dialog>` with `←`/`→`/swipe/`Esc`), the panel slideshow shows a live caption and thumbnail filmstrip, and cards get a subtle slide-progress hairline + `open ↗` hover nudge.
 - Placeholder media ("Screenshots coming soon") until Kerem adds screenshots. The panel supports images and one self-hosted video.
 - The hero's meadow now fades softly into the cream page at its bottom edge.
 
 **Experience notes:**
 - **Since 2026-11-24 (sky redesign):** one straight timeline, newest first, on the deep blue: dates on the left (above each card on phones), a line with a dot per role (dandelion for the current one), computer-cream cards. Dijital Varlıklar keeps its numbers (~2.5M, 13+) inside its card. This replaced layout C (a featured card and a two-column grid).
+- **Living timeline polish (2026-12-11, `specs/2026-12-11-projects-lightbox-and-experience-timeline-design.md`):** scroll-lit luminous vertical rail that lights each dot as you scroll, calm dandelion "Now" beacon pulse, hover card ↔ dot/date connection, smooth CSS Grid expand on "Show N more", and one-time tabular count-up on headline stats.
 - Two highlights per role, with "Show N more" for the rest. A "Now" pill marks the current role.
 - Numbers are set per role in `src/content/experience.ts` (`stats`).
 

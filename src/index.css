@@ -136,6 +136,8 @@
   }
 
   .project-panel::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
     background: rgb(21 38 74 / 0.3);
     opacity: 0;
     transition:
@@ -276,10 +278,98 @@
     white-space: nowrap;
     translate: -50%;
   }
+
+  /* Full-screen Classic Mac Window Lightbox (MediaLightbox.tsx).
+     Positioned explicitly so Safari/Firefox stay centred during the closing fade. */
+  .media-lightbox {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(1080px, 94vw);
+    max-width: 94vw;
+    height: fit-content;
+    max-height: 92dvh;
+    padding: 0;
+    border: 2px solid var(--window-line);
+    border-radius: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    box-shadow:
+      8px 8px 0 rgb(21 38 74 / 0.45),
+      0 24px 64px rgb(4 16 34 / 0.55);
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  .media-lightbox[open] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .media-lightbox[open] {
+      opacity: 0;
+    }
+  }
+
+  .media-lightbox::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(8 18 36 / 0.74);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 220ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .media-lightbox[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .media-lightbox[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .media-lightbox {
+      transform: scale(0.95);
+    }
+
+    .media-lightbox[open] {
+      transform: scale(1);
+    }
+
+    @starting-style {
+      .media-lightbox[open] {
+        transform: scale(0.95);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .media-lightbox,
+    .media-lightbox::backdrop {
+      transition-duration: 120ms;
+    }
+  }
+
+  [data-theme='night'] .media-lightbox {
+    box-shadow:
+      0 0 36px rgb(124 237 249 / 0.28),
+      0 24px 64px rgb(4 16 34 / 0.78);
+  }
 }
 
-/* Keep the page still behind an open panel, without a sideways jump. */
-html:has(.project-panel[open]) {
+/* Keep the page still behind an open panel or lightbox, without a sideways jump. */
+html:has(:is(.project-panel, .media-lightbox)[open]) {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
@@ -389,15 +479,41 @@ html:has(.project-panel[open]) {
 }
 
 /*
- * Experience's timeline. Each role draws the line from its own dot down to the next
- * role's dot, so the line follows the cards whatever their height. --dot-y is the
- * centre of a card's first heading line: the date (20px + 8px) above the card on
- * phones, plus the card's top padding and half the heading's 28px line.
+ * Experience's timeline. A single continuous scroll-lit track sits beside the list,
+ * spanning from the first role's dot to the last. --dot-y is the centre of a card's
+ * first heading line: the date (20px + 8px) above the card on phones, plus the card's
+ * top padding and half the heading's 28px line.
  */
-.timeline {
+.timeline-wrap {
   --rail-x: 9px;
   --gap: 1.5rem;
   --dot-y: calc(28px + 20px + 14px);
+}
+
+.timeline-track {
+  position: absolute;
+  top: var(--dot-y);
+  left: calc(var(--rail-x) - 1px);
+  width: 2px;
+  background: rgb(251 247 238 / 0.28);
+  pointer-events: none;
+}
+
+.timeline-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--color-dandelion),
+    var(--color-cream) 35%,
+    var(--color-cream)
+  );
+  box-shadow: 0 0 10px rgb(251 247 238 / 0.45);
+  transform-origin: top;
+  transform: scaleY(1);
+}
+
+.timeline {
   display: grid;
   gap: var(--gap);
 }
@@ -407,25 +523,23 @@ html:has(.project-panel[open]) {
   padding-left: 32px;
 }
 
-.timeline > li:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  top: var(--dot-y);
-  bottom: calc(-1 * (var(--gap) + var(--dot-y)));
-  left: calc(var(--rail-x) - 1px);
-  width: 2px;
-  background: rgb(251 247 238 / 0.5);
-}
-
 .timeline-dot {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: calc(var(--dot-y) - 7px);
   left: calc(var(--rail-x) - 7px);
   width: 14px;
   height: 14px;
   border: 3px solid var(--color-sky-deep);
   border-radius: 50%;
+  background: rgb(251 247 238 / 0.58);
+  transition:
+    transform 200ms ease,
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.timeline > li[data-lit='true'] .timeline-dot:not([data-now]) {
   background: var(--color-cream);
 }
 
@@ -437,17 +551,113 @@ html:has(.project-panel[open]) {
   height: 20px;
   margin-bottom: 8px;
   font: 13px/20px var(--font-mono);
+  color: rgb(251 247 238 / 0.78);
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.timeline > li[data-lit='true'] .timeline-date {
+  color: var(--color-cream);
+}
+
+.timeline > li:hover .timeline-dot,
+.timeline > li:focus-within .timeline-dot {
+  box-shadow: 0 0 12px rgb(251 247 238 / 0.75);
+}
+
+.timeline > li:hover .timeline-dot[data-now],
+.timeline > li:focus-within .timeline-dot[data-now] {
+  box-shadow: 0 0 14px var(--color-dandelion);
+}
+
+.timeline > li:hover .timeline-date,
+.timeline > li:focus-within .timeline-date {
+  color: #fff;
+}
+
+.exp-card {
+  transition:
+    box-shadow 180ms ease-out,
+    border-color 180ms ease-out;
+}
+
+.timeline > li:hover .exp-card,
+.timeline > li:has(:focus-visible) .exp-card {
+  box-shadow: 0 12px 26px -12px rgb(8 18 36 / 0.34);
+  border-color: rgb(21 38 74 / 0.16);
+}
+
+[data-theme='night'] .timeline > li:hover .exp-card,
+[data-theme='night'] .timeline > li:has(:focus-visible) .exp-card {
+  box-shadow:
+    0 12px 28px -10px rgb(4 16 34 / 0.65),
+    0 0 0 1px rgb(156 194 240 / 0.3);
+  border-color: rgb(156 194 240 / 0.3);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .timeline-dot[data-now]::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    border: 2px solid var(--color-dandelion);
+    pointer-events: none;
+    animation: now-pulse 3s ease-out infinite;
+  }
+
+  .timeline > li:hover .timeline-dot,
+  .timeline > li:focus-within .timeline-dot {
+    transform: scale(1.24);
+  }
+
+  .exp-card {
+    transition:
+      transform 180ms ease-out,
+      box-shadow 180ms ease-out,
+      border-color 180ms ease-out;
+  }
+
+  .timeline > li:hover .exp-card,
+  .timeline > li:has(:focus-visible) .exp-card {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-fill {
+    transform: scaleY(1) !important;
+  }
+  .timeline-dot:not([data-now]) {
+    background: var(--color-cream);
+  }
+  .timeline-date {
+    color: var(--color-cream);
+  }
+}
+
+@keyframes now-pulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.8;
+  }
+  70%,
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
 }
 
 @media (min-width: 40rem) {
-  .timeline {
+  .timeline-wrap {
     --dot-y: calc(28px + 24px + 14px);
   }
 }
 
 /* From md: dates in a left column, level with each card's heading. */
 @media (min-width: 48rem) {
-  .timeline {
+  .timeline-wrap {
     --rail-x: 162px;
     --dot-y: calc(24px + 14px);
   }
@@ -464,6 +674,13 @@ html:has(.project-panel[open]) {
     margin: 0;
     text-align: right;
     white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .timeline > li:hover .timeline-date,
+    .timeline > li:focus-within .timeline-date {
+      transform: translateX(-2px);
+    }
   }
 }
 
@@ -670,15 +887,30 @@ html[data-theme='night'].at-footer {
   }
 
   :root,
-  #experience {
+  #experience,
+  .timeline-date,
+  .timeline > li[data-lit='true'] .timeline-date {
     color: #15264a;
   }
 }
 
-/* Project screenshots crossfade in the slideshow (Slideshow.tsx). */
+/* Project screenshots crossfade and progress hairline in the slideshow (Slideshow.tsx). */
 @media (prefers-reduced-motion: no-preference) {
   .slide {
     transition: opacity 600ms ease;
+  }
+
+  .slide-progress-bar {
+    animation: slide-progress linear forwards;
+  }
+}
+
+@keyframes slide-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
 
@@ -758,7 +990,7 @@ html[data-theme='night'].at-footer {
    and the content sections keep clear of the rail's label lane at 1280–1535px. */
 @media screen and (min-width: 80rem) {
   html,
-  html:has(.project-panel[open]) {
+  html:has(:is(.project-panel, .media-lightbox)[open]) {
     scrollbar-width: none;
     scrollbar-gutter: auto;
   }

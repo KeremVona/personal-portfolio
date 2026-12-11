@@ -1,9 +1,67 @@
 import { ChevronDown } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { TAG_LABEL } from '../../components/labelStyle'
 import type { ExperienceItem } from '../../content/types'
-import { placeLabel, splitHighlights } from './experienceLogic'
+import {
+  formatStatAt,
+  parseStatValue,
+  placeLabel,
+  splitHighlights,
+} from './experienceLogic'
+
+const STAT_COUNT_MS = 760
+
+/**
+ * Animates a headline stat (e.g. "~2.5M", "13+") once when scrolled into view,
+ * keeping the real final string available to screen readers and under reduced motion.
+ */
+function StatValue({ value }: { value: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    const parsed = parseStatValue(value)
+    if (!el || !parsed || typeof IntersectionObserver !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+
+    let frame = 0
+    let started = false
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1]
+        if (!entry?.isIntersecting || started) return
+        started = true
+        observer.disconnect()
+        const start = performance.now()
+        const tick = (now: number) => {
+          const p = Math.min(1, (now - start) / STAT_COUNT_MS)
+          const eased = 1 - Math.pow(1 - p, 3)
+          el.textContent = p < 1 ? formatStatAt(parsed, eased) : value
+          if (p < 1) frame = requestAnimationFrame(tick)
+        }
+        el.textContent = formatStatAt(parsed, 0)
+        frame = requestAnimationFrame(tick)
+      },
+      { rootMargin: '0px 0px -15% 0px' },
+    )
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      el.textContent = value
+    }
+  }, [value])
+
+  return (
+    <dd className="font-display text-[1.75rem] leading-none font-bold tracking-[-0.03em] text-sky-deep tabular-nums">
+      <span className="sr-only">{value}</span>
+      <span ref={ref} aria-hidden="true">
+        {value}
+      </span>
+    </dd>
+  )
+}
 
 /**
  * One role on the timeline: a computer-cream card. Its dates sit in the timeline,
@@ -25,7 +83,7 @@ export function ExperienceCard({ item }: { item: ExperienceItem }) {
   }
 
   return (
-    <article className="rounded-[10px] bg-computer p-5 text-ink sm:p-6">
+    <article className="exp-card rounded-[10px] border border-transparent bg-computer p-5 text-ink sm:p-6">
       <div className="md:flex md:items-start md:justify-between md:gap-6">
         <div>
           <h3 className="font-display text-lg font-semibold tracking-[-0.01em]">
@@ -61,9 +119,7 @@ export function ExperienceCard({ item }: { item: ExperienceItem }) {
             {stats.map((stat) => (
               <div key={stat.label} className="flex flex-col-reverse">
                 <dt className="mt-0.5 text-xs text-ink-soft">{stat.label}</dt>
-                <dd className="font-display text-[1.75rem] leading-none font-bold tracking-[-0.03em] text-sky-deep">
-                  {stat.value}
-                </dd>
+                <StatValue value={stat.value} />
               </div>
             ))}
           </dl>
@@ -77,21 +133,26 @@ export function ExperienceCard({ item }: { item: ExperienceItem }) {
       </ul>
       {hidden.length > 0 && (
         <>
-          <ul
+          <div
             id={moreId}
-            hidden={!expanded}
-            className="mt-1.5 list-disc space-y-1.5 pl-[18px] text-[0.875rem] leading-relaxed text-ink-soft marker:text-sky-deep"
+            inert={!expanded}
+            aria-hidden={!expanded}
+            className={`grid transition-[grid-template-rows,opacity] duration-[260ms] ease-out motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
           >
-            {hidden.map((highlight, index) => (
-              <li
-                key={highlight}
-                ref={index === 0 ? firstHidden : undefined}
-                tabIndex={index === 0 ? -1 : undefined}
-              >
-                {highlight}
-              </li>
-            ))}
-          </ul>
+            <div className="overflow-hidden">
+              <ul className="mt-1.5 list-disc space-y-1.5 pl-[18px] text-[0.875rem] leading-relaxed text-ink-soft marker:text-sky-deep">
+                {hidden.map((highlight, index) => (
+                  <li
+                    key={highlight}
+                    ref={index === 0 ? firstHidden : undefined}
+                    tabIndex={index === 0 ? -1 : undefined}
+                  >
+                    {highlight}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
           <button
             type="button"
             aria-expanded={expanded}
@@ -102,7 +163,7 @@ export function ExperienceCard({ item }: { item: ExperienceItem }) {
             {expanded ? 'Show less' : `Show ${hidden.length} more`}
             <ChevronDown
               aria-hidden="true"
-              className={`size-3.5 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+              className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
             />
           </button>
         </>

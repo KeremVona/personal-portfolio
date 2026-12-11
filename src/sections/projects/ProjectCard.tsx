@@ -28,7 +28,7 @@ export function ProjectCard({ project, onOpen }: ProjectCardProps) {
     <article
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)}
       onPointerLeave={() => setHeld(false)}
-      className="window relative flex h-full flex-col has-[h3_button:focus-visible]:outline-2 has-[h3_button:focus-visible]:outline-offset-4 has-[h3_button:focus-visible]:outline-sky-deep"
+      className="window group relative flex h-full flex-col has-[h3_button:focus-visible]:outline-2 has-[h3_button:focus-visible]:outline-offset-4 has-[h3_button:focus-visible]:outline-sky-deep"
     >
       <div className="window-bar" aria-hidden="true">
         <span className="window-close" />
@@ -40,6 +40,7 @@ export function ProjectCard({ project, onOpen }: ProjectCardProps) {
           label={`${project.name} screenshots`}
           sizes={COVER_SIZES}
           held={held}
+          showProgress
           className="aspect-[16/10]"
         />
       ) : cover?.kind === 'image' ? (
@@ -84,8 +85,14 @@ export function ProjectCard({ project, onOpen }: ProjectCardProps) {
         )}
         <p className="mt-auto flex justify-between pt-4 font-mono text-xs text-ink-soft">
           <span>{sourceLabel(project)}</span>
-          <span aria-hidden="true" className="font-semibold text-sky-deep">
-            open ↗
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center gap-0.5 font-semibold text-sky-deep"
+          >
+            open
+            <span className="inline-block motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5">
+              ↗
+            </span>
           </span>
         </p>
       </div>

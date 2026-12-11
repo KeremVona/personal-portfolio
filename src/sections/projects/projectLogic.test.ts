@@ -4,10 +4,12 @@ import {
   advanceSlide,
   createSlideState,
   gridClass,
+  jumpToSlide,
   markSlideReady,
   projectLinks,
   sourceLabel,
   stepSlide,
+  swipeDirection,
   visibleTags,
   warmSlides,
 } from './projectLogic'
@@ -156,5 +158,41 @@ describe('slide state transitions', () => {
     expect(afterLateLoad.shown).toBe(0)
     expect(afterLateLoad.ready.has(4)).toBe(true)
     expect(markSlideReady(afterLateLoad, 4)).toBe(afterLateLoad)
+  })
+
+  it('jumps directly to a chosen thumbnail while holding the previous slide until decoded', () => {
+    const start = createSlideState()
+    const jumped = jumpToSlide(start, 3, 6)
+    expect(jumped.index).toBe(3)
+    expect(jumped.shown).toBe(0)
+    expect(jumped.loaded.has(3)).toBe(true)
+    expect(jumped.loaded.has(4)).toBe(true)
+    expect(jumped.loaded.has(2)).toBe(true)
+    expect(markSlideReady(jumped, 3).shown).toBe(3)
+  })
+
+  it('returns the same state when jumping to the current slide', () => {
+    const start = createSlideState()
+    expect(jumpToSlide(start, 0, 5)).toBe(start)
+  })
+
+  it('handles empty count, wrapped out-of-range targets, and already-ready slides', () => {
+    const start = markSlideReady(createSlideState(), 2)
+    expect(jumpToSlide(start, 2, 0)).toBe(start)
+    const wrapped = jumpToSlide(start, 7, 5)
+    expect(wrapped.index).toBe(2)
+    expect(wrapped.shown).toBe(2)
+  })
+})
+
+describe('swipeDirection', () => {
+  it('advances on a clear left swipe and rewinds on a right swipe', () => {
+    expect(swipeDirection(-70, 10)).toBe(1)
+    expect(swipeDirection(70, -12)).toBe(-1)
+  })
+
+  it('ignores short taps and mostly-vertical scrolls', () => {
+    expect(swipeDirection(-20, 4)).toBe(0)
+    expect(swipeDirection(-60, 70)).toBe(0)
   })
 })

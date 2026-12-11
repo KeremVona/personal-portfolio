@@ -1,4 +1,4 @@
-import { Pause, Play, X } from 'lucide-react'
+import { Maximize2, Pause, Play, X } from 'lucide-react'
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { TAG_LABEL } from '../../components/labelStyle'
@@ -8,9 +8,14 @@ import type {
   ProjectMedia,
 } from '../../content/types'
 import { largest, srcSet } from './art'
+import {
+  MediaLightbox,
+  type LightboxTarget,
+  type MediaLightboxHandle,
+} from './MediaLightbox'
 import { MediaPlaceholder } from './MediaPlaceholder'
 import { projectLinks } from './projectLogic'
-import { MEDIA_BUTTON, Slideshow } from './Slideshow'
+import { MEDIA_BUTTON, Slideshow, type SlideshowHandle } from './Slideshow'
 
 export interface ProjectPanelHandle {
   open: (project: ProjectItem) => void
@@ -27,6 +32,8 @@ const MEDIA_SIZES = '(min-width: 768px) 460px, 100vw'
  */
 export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const lightboxRef = useRef<MediaLightboxHandle>(null)
+  const slideshowRef = useRef<SlideshowHandle>(null)
   // Where the last press started: a text selection dragged out of the panel ends
   // with a click on the dialog itself, which must not count as a backdrop click.
   const pressedOnBackdrop = useRef(false)
@@ -36,6 +43,7 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
     project: ProjectItem
     id: number
   } | null>(null)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
 
   useImperativeHandle(
     ref,
@@ -54,44 +62,64 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
     [],
   )
 
-  const close = () => dialogRef.current?.close()
+  const close = () => {
+    lightboxRef.current?.close()
+    dialogRef.current?.close()
+  }
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="project-panel"
-      aria-labelledby="project-panel-title"
-      // The content fills the dialog, so a press and click on the dialog itself
-      // are on the backdrop.
-      onPointerDown={(event) => {
-        pressedOnBackdrop.current = event.target === event.currentTarget
-      }}
-      onPointerCancel={() => {
-        pressedOnBackdrop.current = false
-      }}
-      onClick={(event) => {
-        const wasBackdrop = pressedOnBackdrop.current
-        pressedOnBackdrop.current = false
-        if (wasBackdrop && event.target === event.currentTarget) close()
-      }}
-    >
-      {session && (
-        <PanelContent
-          key={`${session.project.slug}-${session.id}`}
-          project={session.project}
-          onClose={close}
-        />
-      )}
-    </dialog>
+    <>
+      <dialog
+        ref={dialogRef}
+        className="project-panel"
+        aria-labelledby="project-panel-title"
+        // The content fills the dialog, so a press and click on the dialog itself
+        // are on the backdrop.
+        onPointerDown={(event) => {
+          pressedOnBackdrop.current = event.target === event.currentTarget
+        }}
+        onPointerCancel={() => {
+          pressedOnBackdrop.current = false
+        }}
+        onClick={(event) => {
+          const wasBackdrop = pressedOnBackdrop.current
+          pressedOnBackdrop.current = false
+          if (wasBackdrop && event.target === event.currentTarget) close()
+        }}
+        onClose={() => lightboxRef.current?.close()}
+      >
+        {session && (
+          <PanelContent
+            key={`${session.project.slug}-${session.id}`}
+            project={session.project}
+            onClose={close}
+            slideshowRef={slideshowRef}
+            lightboxOpen={lightboxOpen}
+            onOpenLightbox={(target) => lightboxRef.current?.open(target)}
+          />
+        )}
+      </dialog>
+      <MediaLightbox
+        ref={lightboxRef}
+        onSlideSync={(index) => slideshowRef.current?.goTo(index)}
+        onOpenChange={setLightboxOpen}
+      />
+    </>
   )
 }
 
 function PanelContent({
   project,
   onClose,
+  slideshowRef,
+  lightboxOpen,
+  onOpenLightbox,
 }: {
   project: ProjectItem
   onClose: () => void
+  slideshowRef: Ref<SlideshowHandle>
+  lightboxOpen: boolean
+  onOpenLightbox: (target: LightboxTarget) => void
 }) {
   const links = projectLinks(project)
 
@@ -124,14 +152,31 @@ function PanelContent({
           {project.description}
         </p>
 
-        <Gallery project={project} />
+        <Gallery
+          project={project}
+          slideshowRef={slideshowRef}
+          lightboxOpen={lightboxOpen}
+          onOpenLightbox={onOpenLightbox}
+        />
 
         {project.clips && project.clips.length > 0 && (
           <>
             <h3 className={`mt-7 ${LABEL}`}>In action</h3>
             <div className="mt-3 space-y-5">
               {project.clips.map((clip) => (
-                <Clip key={clip.src} clip={clip} />
+                <Clip
+                  key={clip.src}
+                  slug={project.slug}
+                  clip={clip}
+                  onExpand={(playing) =>
+                    onOpenLightbox({
+                      kind: 'clip',
+                      slug: project.slug,
+                      clip,
+                      playing,
+                    })
+                  }
+                />
               ))}
             </div>
           </>
@@ -183,7 +228,17 @@ function PanelContent({
   )
 }
 
-function Gallery({ project }: { project: ProjectItem }) {
+function Gallery({
+  project,
+  slideshowRef,
+  lightboxOpen,
+  onOpenLightbox,
+}: {
+  project: ProjectItem
+  slideshowRef: Ref<SlideshowHandle>
+  lightboxOpen: boolean
+  onOpenLightbox: (target: LightboxTarget) => void
+}) {
   const [index, setIndex] = useState(0)
   const { media } = project
   const current = media[index]
@@ -193,10 +248,21 @@ function Gallery({ project }: { project: ProjectItem }) {
   if (images.length > 1 && images.length === media.length)
     return (
       <Slideshow
+        ref={slideshowRef}
         slides={images}
         label={`${project.name} screenshots`}
         sizes={MEDIA_SIZES}
-        className="mt-6 aspect-[16/10] border-2 border-(--window-line)"
+        held={lightboxOpen}
+        showFilmstrip
+        onExpand={(activeIndex) =>
+          onOpenLightbox({
+            kind: 'slides',
+            slug: project.slug,
+            slides: images,
+            index: activeIndex,
+          })
+        }
+        className="mt-6"
       />
     )
 
@@ -267,7 +333,15 @@ function MediaItem({ item }: { item: ProjectMedia }) {
  * A screen recording as a looping animated image, uncropped. The button swaps it
  * for its last frame and back (WCAG 2.2.2); with reduced motion it starts paused.
  */
-function Clip({ clip }: { clip: ProjectClip }) {
+function Clip({
+  slug,
+  clip,
+  onExpand,
+}: {
+  slug: string
+  clip: ProjectClip
+  onExpand: (playing: boolean) => void
+}) {
   const [playing, setPlaying] = useState(
     () =>
       !(
@@ -289,9 +363,23 @@ function Clip({ clip }: { clip: ProjectClip }) {
         />
         <button
           type="button"
+          onClick={() => onExpand(playing)}
+          aria-label={`Expand ${slug} recording: ${clip.caption}`}
+          className="group/zoom absolute inset-0 z-[5] cursor-zoom-in focus-visible:ring-2 focus-visible:ring-paper focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-sky-deep focus-visible:ring-inset"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute top-2 right-2 inline-flex items-center gap-1 border-2 border-(--window-line) bg-paper/92 px-2 py-1 font-mono text-[11px] font-bold text-ink transition-colors duration-150 group-hover/zoom:bg-(--window-line) group-hover/zoom:text-paper group-focus-visible/zoom:bg-(--window-line) group-focus-visible/zoom:text-paper"
+          >
+            Expand
+            <Maximize2 className="size-3" />
+          </span>
+        </button>
+        <button
+          type="button"
           aria-label={`${playing ? 'Pause' : 'Play'}: ${clip.caption}`}
           onClick={() => setPlaying((p) => !p)}
-          className={`absolute right-2 bottom-2 ${MEDIA_BUTTON}`}
+          className={`absolute right-2 bottom-2 z-10 ${MEDIA_BUTTON}`}
         >
           {playing ? (
             <Pause aria-hidden="true" size={14} />

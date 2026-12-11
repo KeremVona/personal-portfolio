@@ -1,10 +1,17 @@
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Maximize2, Pause, Play } from 'lucide-react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react'
 import type { ProjectMedia } from '../../content/types'
 import { largest, srcSet } from './art'
 import {
   advanceSlide,
   createSlideState,
+  jumpToSlide,
   markSlideReady,
   warmSlides,
 } from './projectLogic'
@@ -18,15 +25,26 @@ export const MEDIA_BUTTON =
 
 type ImageMedia = Extract<ProjectMedia, { kind: 'image' }>
 
+export interface SlideshowHandle {
+  goTo: (index: number) => void
+}
+
 interface SlideshowProps {
+  ref?: Ref<SlideshowHandle>
   slides: ImageMedia[]
   /** What the screenshots show, for screen readers ("AgriTech screenshots"). */
   label: string
   sizes: string
   /** Sets the frame's aspect ratio (and any border). */
   className?: string
-  /** External hover hold (e.g. from ProjectCard's stretched button overlay). */
+  /** External hover or lightbox hold. */
   held?: boolean
+  /** Shows a subtle bottom progress hairline during auto-advance (cards). */
+  showProgress?: boolean
+  /** Shows slide caption and thumbnail jump filmstrip below the frame (panel). */
+  showFilmstrip?: boolean
+  /** Clicking the frame or Expand chip opens the full-screen lightbox at `index`. */
+  onExpand?: (index: number) => void
 }
 
 /**
@@ -37,11 +55,15 @@ interface SlideshowProps {
  * in the DOM so mobile never downloads an entire gallery upfront.
  */
 export function Slideshow({
+  ref,
   slides,
   label,
   sizes,
   className = '',
   held: externalHeld = false,
+  showProgress = false,
+  showFilmstrip = false,
+  onExpand,
 }: SlideshowProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [slideState, setSlide] = useState(createSlideState)
@@ -52,6 +74,7 @@ export function Slideshow({
       matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const pausedRef = useRef(paused)
+  const remainingRef = useRef({ index: 0, ms: CYCLE_MS })
   const [localHeld, setLocalHeld] = useState(false)
   const [onScreen, setOnScreen] = useState(false)
   const count = slides.length
@@ -69,6 +92,19 @@ export function Slideshow({
 
   const step = (delta: number) =>
     setSlide((prev) => advanceSlide(prev, delta, count))
+
+  const goTo = (target: number) =>
+    setSlide((prev) => jumpToSlide(prev, target, count))
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      goTo(target: number) {
+        setSlide((prev) => jumpToSlide(prev, target, count))
+      },
+    }),
+    [count],
+  )
 
   const onReady = (slideIndex: number) =>
     setSlide((prev) => markSlideReady(prev, slideIndex))
@@ -97,25 +133,45 @@ export function Slideshow({
     return () => observer.disconnect()
   }, [count])
 
-  // Restarts on every step, so a button press gives the new slide its full time.
+  // Pauses and resumes in lockstep with the CSS progress bar; resets to full
+  // duration whenever `index` changes.
   useEffect(() => {
+    if (remainingRef.current.index !== index)
+      remainingRef.current = { index, ms: CYCLE_MS }
     if (paused || held || !onScreen || count < 2) return
-    const timer = setTimeout(
-      () => setSlide((prev) => advanceSlide(prev, 1, count)),
-      CYCLE_MS,
-    )
-    return () => clearTimeout(timer)
+    const startedAt = performance.now()
+    const wait = Math.max(50, remainingRef.current.ms)
+    const timer = setTimeout(() => {
+      remainingRef.current = { index: -1, ms: CYCLE_MS }
+      setSlide((prev) => advanceSlide(prev, 1, count))
+    }, wait)
+    return () => {
+      clearTimeout(timer)
+      if (remainingRef.current.index === index) {
+        remainingRef.current.ms = Math.max(
+          0,
+          remainingRef.current.ms - (performance.now() - startedAt),
+        )
+      }
+    }
   }, [index, paused, held, onScreen, count])
 
-  return (
+  const autoPlaying = !paused && !held && onScreen && count > 1
+  const activeSlide = slides[index]
+  const hoverHold = {
+    onPointerEnter: (e: React.PointerEvent) =>
+      e.pointerType === 'mouse' && setLocalHeld(true),
+    onPointerLeave: () => setLocalHeld(false),
+  }
+
+  const frame = (
     <div
       ref={frameRef}
       role="group"
       aria-roledescription="carousel"
       aria-label={label}
-      onPointerEnter={(e) => e.pointerType === 'mouse' && setLocalHeld(true)}
-      onPointerLeave={() => setLocalHeld(false)}
-      className={`relative overflow-hidden ${className}`}
+      {...(showFilmstrip ? {} : hoverHold)}
+      className={`relative overflow-hidden ${showFilmstrip ? 'size-full' : className}`}
     >
       {slides.map((slide, i) => {
         if (!loaded.has(i)) return null
@@ -138,8 +194,24 @@ export function Slideshow({
           />
         )
       })}
+      {onExpand && activeSlide && (
+        <button
+          type="button"
+          onClick={() => onExpand(index)}
+          aria-label={`Expand screenshot ${index + 1} of ${count}`}
+          className="group/zoom absolute inset-0 z-[5] cursor-zoom-in focus-visible:ring-2 focus-visible:ring-paper focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-sky-deep focus-visible:ring-inset"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute top-2 right-2 inline-flex items-center gap-1 border-2 border-(--window-line) bg-paper/92 px-2 py-1 font-mono text-[11px] font-bold text-ink transition-colors duration-150 group-hover/zoom:bg-(--window-line) group-hover/zoom:text-paper group-focus-visible/zoom:bg-(--window-line) group-focus-visible/zoom:text-paper"
+          >
+            Expand
+            <Maximize2 className="size-3" />
+          </span>
+        </button>
+      )}
       {count > 1 && (
-        // Above the card's stretched link, so pressing these never opens the panel.
+        // Above the card's stretched link and zoom overlay, so pressing these never triggers them.
         <div className="absolute right-2 bottom-2 z-10 flex items-center gap-1.5">
           <span
             aria-live={paused ? 'polite' : 'off'}
@@ -183,6 +255,78 @@ export function Slideshow({
             <ChevronRight aria-hidden="true" size={16} />
           </button>
         </div>
+      )}
+      {showProgress && count > 1 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] h-[3px] bg-ink/10 motion-reduce:hidden"
+        >
+          <div
+            key={index}
+            className="slide-progress-bar h-full origin-left bg-sky-deep"
+            style={{
+              animationDuration: `${CYCLE_MS}ms`,
+              animationPlayState: autoPlaying ? 'running' : 'paused',
+            }}
+          />
+        </div>
+      )}
+    </div>
+  )
+
+  if (!showFilmstrip) return frame
+
+  return (
+    <div className={className} {...hoverHold}>
+      <div className="aspect-[16/10] border-2 border-(--window-line)">
+        {frame}
+      </div>
+      {activeSlide && (
+        <p className="mt-2 flex min-h-[2.75rem] items-baseline justify-between gap-3 text-xs leading-relaxed text-ink-soft">
+          <span>{activeSlide.alt}</span>
+          {onExpand && (
+            <span
+              aria-hidden="true"
+              className="shrink-0 font-mono text-[11px] opacity-70"
+            >
+              click to zoom
+            </span>
+          )}
+        </p>
+      )}
+      {count > 1 && (
+        <ul
+          aria-label={`${label} thumbnails`}
+          className="mt-2 grid grid-cols-4 gap-1.5"
+        >
+          {slides.map((slide, i) => {
+            const thumb = slide.variants[0]
+            const active = i === index
+            return (
+              <li key={largest(slide.variants).src}>
+                <button
+                  type="button"
+                  aria-label={`Show screenshot ${i + 1} of ${count}: ${slide.alt}`}
+                  aria-current={active ? 'true' : undefined}
+                  onPointerEnter={() => warm([i])}
+                  onFocus={() => warm([i])}
+                  onClick={() => goTo(i)}
+                  className={`block aspect-[16/10] w-full cursor-pointer overflow-hidden border-2 bg-paper transition-[opacity,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-deep ${active ? 'border-sky-deep opacity-100 ring-1 ring-sky-deep night:border-dandelion night:ring-dandelion' : 'border-(--window-line)/30 opacity-65 hover:border-(--window-line) hover:opacity-95'}`}
+                >
+                  <img
+                    src={thumb.src}
+                    width={thumb.width}
+                    height={thumb.height}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="block size-full object-cover"
+                  />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       )}
     </div>
   )
