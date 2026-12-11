@@ -25,13 +25,19 @@ export interface Ripple {
 }
 export interface PondRenderer {
   resize(cssWidth: number, cssHeight: number, dpr: number): void
-  draw(fishes: readonly Fish[], ripples: readonly Ripple[], time: number): void
+  draw(
+    fishes: readonly Fish[],
+    ripples: readonly Ripple[],
+    time: number,
+    night?: boolean,
+  ): void
   destroy(): void
   /** How many ripples this device can draw at once (see rippleSlots). */
   slots: number
 }
 
 const SHADOW_ALPHA = 0.55
+const NIGHT_SHADOW_ALPHA = 0.65
 /** Clicks and wakes together, at most; the newest are kept. */
 export const MAX_RIPPLES = 24
 /**
@@ -81,6 +87,7 @@ uniform vec2 u_size;
 uniform vec4 u_box;
 uniform float u_time;
 uniform vec3 u_water;
+uniform float u_night;
 uniform vec4 u_ripples[${slots}];
 varying vec2 v_pos;
 
@@ -98,6 +105,11 @@ float light(vec2 p, float t) {
   float a = net(p * 0.016, t);
   float b = net(mat2(0.8, -0.6, 0.6, 0.8) * p * 0.023 + 3.0, t * 1.3);
   return max(a, b) * (0.6 + 0.4 * sin(p.x * 0.004 + p.y * 0.003 + t * 0.2));
+}
+float hash21(vec2 p) {
+  p = fract(p * vec2(0.1031, 0.1030));
+  p += dot(p, p.yx + 1.919);
+  return fract((p.x + p.y) * p.x);
 }
 
 void main() {
@@ -118,7 +130,28 @@ void main() {
   }
   vec2 uv = gl_FragCoord.xy / u_res + vec2(d.x / u_size.x, -d.y / u_size.y) * inside;
   vec3 colour = texture2D(u_scene, uv).rgb;
-  colour += vec3(1.0, 0.98, 0.9) * light(p + d * 3.0, u_time) * u_water.y * inside;
+  float caust = light(p + d * 3.0, u_time) * inside;
+  vec3 caustTint = mix(vec3(1.0, 0.98, 0.9), vec3(0.68, 0.86, 1.0), u_night);
+  colour += caustTint * caust * (u_water.y * mix(1.0, 1.22, u_night));
+
+  if (u_night > 0.001) {
+    // Upper moonbeam shimmer and sparse reflected starlight, warped by swell & ripples.
+    vec2 mp = (p + d * 10.0 - vec2(520.0, 440.0)) / vec2(215.0, 310.0);
+    float moonPool = exp(-dot(mp, mp) * 2.0) * (0.62 + 0.38 * caust) * inside;
+    colour += vec3(0.60, 0.78, 1.0) * moonPool * 0.26 * u_night;
+
+    vec2 sp = (p + d * 7.0) / 145.0;
+    vec2 cell = floor(sp);
+    vec2 f = fract(sp);
+    float rnd = hash21(cell);
+    if (rnd > 0.62) {
+      vec2 starPos = vec2(hash21(cell + 7.1), hash21(cell + 19.3)) * 0.68 + 0.16;
+      float dist = length(f - starPos);
+      float twinkle = 0.45 + 0.55 * sin(u_time * (1.3 + rnd * 2.1) + rnd * 31.4);
+      float glint = (1.0 - smoothstep(0.0, 0.055, dist)) * twinkle * inside;
+      colour += vec3(0.84, 0.93, 1.0) * glint * 0.65 * u_night;
+    }
+  }
   gl_FragColor = vec4(colour, 1.0);
 }`
 
@@ -136,25 +169,77 @@ void main() {
   v_pos = a_pos;
 }`
 
+// u_role: 0 = pond floor & paper border, 1 = koi body, 2 = lily pads, 3 = shadow.
 const TEXTURED = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D u_tex;
 uniform float u_alpha;
+uniform float u_night;
+uniform float u_role;
+uniform vec4 u_box;
 varying vec2 v_uv;
-void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_alpha; }`
+varying vec2 v_pos;
+void main() {
+  vec4 tex = texture2D(u_tex, v_uv) * u_alpha;
+  if (u_night < 0.001 || tex.a < 0.001 || u_role > 2.5) {
+    gl_FragColor = tex;
+    return;
+  }
+  vec3 rgb = tex.rgb / tex.a;
+  float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+  vec3 graded = rgb;
+
+  if (u_role < 0.5) {
+    float edge = min(min(v_pos.x - u_box.x, u_box.x + u_box.z - v_pos.x),
+                     min(v_pos.y - u_box.y, u_box.y + u_box.w - v_pos.y));
+    float paint = smoothstep(-2.0, 4.0, edge);
+    vec3 paper = rgb * vec3(0.67, 0.72, 0.82);
+    vec3 moonTone = mix(vec3(0.03, 0.08, 0.19), vec3(0.22, 0.37, 0.57), smoothstep(0.10, 0.94, luma));
+    vec3 water = mix(rgb * vec3(0.25, 0.39, 0.64), moonTone, 0.72);
+    graded = mix(paper, water, paint);
+  } else if (u_role < 1.5) {
+    float warmth = clamp((rgb.r - rgb.b) * 1.45, 0.0, 1.0);
+    vec3 coolScale = rgb * vec3(0.84, 0.92, 1.04);
+    vec3 warmScale = rgb * vec3(1.12, 0.90, 0.72) + vec3(0.06, 0.02, 0.0) * warmth;
+    graded = mix(coolScale, warmScale, warmth);
+  } else {
+    graded = rgb * vec3(0.30, 0.43, 0.60) + vec3(0.07, 0.13, 0.22) * smoothstep(0.50, 0.92, luma);
+  }
+  vec3 outRgb = mix(rgb, clamp(graded, 0.0, 1.0), u_night);
+  gl_FragColor = vec4(outRgb * tex.a, tex.a);
+}`
 
 // A side fin in its own 0–1 box: x runs from the body outwards along the fin,
-// y from the fin's root edge to its tip edge. Pale peach, fading towards the tip.
+// y from the fin's root edge to its tip edge. Pale peach by day, warm lantern-lit at night.
 const FIN = `
 precision mediump float;
+uniform float u_night;
 varying vec2 v_uv;
 void main() {
   float x = v_uv.x;
   float edge = 0.92 * pow(sin(3.14159 * clamp(x, 0.0, 1.0)), 0.75);
-  float inside = smoothstep(edge, edge - 0.14, v_uv.y) * smoothstep(0.0, 0.06, x);
+  float inside = (1.0 - smoothstep(edge - 0.14, edge, v_uv.y)) * smoothstep(0.0, 0.06, x);
   float a = mix(0.9, 0.1, x) * inside;
-  vec3 colour = mix(vec3(1.0, 0.77, 0.59), vec3(0.99, 0.84, 0.73), x);
+  vec3 dayCol = mix(vec3(1.0, 0.77, 0.59), vec3(0.99, 0.84, 0.73), x);
+  vec3 nightCol = mix(vec3(0.96, 0.68, 0.48), vec3(0.94, 0.78, 0.65), x);
+  vec3 colour = mix(dayCol, nightCol, u_night);
   gl_FragColor = vec4(colour * a, a);
+}`
+
+// Soft warm coral-amber underwater lantern glow beneath each koi at night (additive).
+const GLOW = `
+precision mediump float;
+varying vec2 v_uv;
+void main() {
+  vec2 d = (v_uv - vec2(0.56, 0.5)) * vec2(2.0, 2.2);
+  float r = length(d);
+  float a = exp(-r * r * 2.6) * (1.0 - smoothstep(0.2, 1.0, r)) * 0.28;
+  vec3 col = mix(vec3(1.0, 0.56, 0.26), vec3(1.0, 0.82, 0.52), 1.0 - smoothstep(0.0, 0.8, r));
+  gl_FragColor = vec4(col * a, 0.0);
 }`
 
 // Up to `slots` rings, each three soft circles spreading out, slightly squashed.
@@ -162,9 +247,11 @@ const ripplesShader = (slots: number) => `
 precision mediump float;
 uniform vec4 u_ripples[${slots}];
 uniform float u_px;
+uniform float u_night;
 varying vec2 v_pos;
 void main() {
   float a = 0.0;
+  float peak = mix(0.5, 0.62, u_night);
   for (int i = 0; i < ${slots}; i++) {
     vec4 r = u_ripples[i];
     if (r.z < 0.0) continue;
@@ -176,16 +263,18 @@ void main() {
       float radius = (12.0 + age * 150.0) * r.w;
       float width = (5.0 - float(k)) * 0.5 * r.w + u_px;
       float ring = 1.0 - smoothstep(width - u_px, width + u_px, abs(dist - radius));
-      a = max(a, ring * 0.5 * r.w * (1.0 - age / 1.4));
+      a = max(a, ring * peak * r.w * (1.0 - age / 1.4));
     }
   }
-  gl_FragColor = vec4(vec3(0.94, 0.99, 0.96) * a, a);
+  vec3 col = mix(vec3(0.94, 0.99, 0.96), vec3(0.78, 0.91, 1.0), u_night);
+  gl_FragColor = vec4(col * a, a);
 }`
 
 /** The fragment shaders, with room for `slots` ripples. */
 export const fragmentShaders = (slots: number) => ({
   textured: TEXTURED,
   fin: FIN,
+  glow: GLOW,
   rings: ripplesShader(slots),
   water: waterShader(slots),
 })
@@ -315,6 +404,35 @@ function finQuads(fish: Fish, out: Float32Array) {
   })
 }
 
+/** A soft elliptical quad centred on the koi's front-mid body for the night lantern glow. */
+export function glowQuadVertices(
+  line: readonly Point[],
+  length: number,
+  heading: number,
+  out = new Float32Array(4 * STRIP_FLOATS),
+): Float32Array {
+  if (line.length === 0) {
+    out.fill(0)
+    return out
+  }
+  const mid = line[Math.round((line.length - 1) * 0.35)]
+  const rad = length * 0.52
+  const rx = rad * 1.15
+  const ry = rad * 0.72
+  const c = Math.cos(heading)
+  const s = Math.sin(heading)
+  const setCorner = (lx: number, ly: number, u: number, v: number, k: number) =>
+    out.set(
+      [mid.x + c * lx - s * ly, mid.y + s * lx + c * ly, u, v],
+      k * STRIP_FLOATS,
+    )
+  setCorner(-rx, -ry, 0, 0, 0)
+  setCorner(-rx, ry, 0, 1, 1)
+  setCorner(rx, -ry, 1, 0, 2)
+  setCorner(rx, ry, 1, 1, 3)
+  return out
+}
+
 export function createPondRenderer(
   canvas: HTMLCanvasElement,
   art: PondArt,
@@ -330,9 +448,10 @@ export function createPondRenderer(
   const shaders = fragmentShaders(slots)
   const textured = compile(gl, shaders.textured)
   const fins = compile(gl, shaders.fin)
+  const glow = compile(gl, shaders.glow)
   const rings = compile(gl, shaders.rings)
   const water = compile(gl, shaders.water)
-  if (!textured || !fins || !rings || !water) return null
+  if (!textured || !fins || !glow || !rings || !water) return null
   const sceneTexture = gl.createTexture()
   const sceneBuffer = gl.createFramebuffer()
   // Uniform locations, looked up once per program and name.
@@ -386,6 +505,7 @@ export function createPondRenderer(
   ])
   let strip = new Float32Array(0)
   const finData = new Float32Array(8 * STRIP_FLOATS)
+  const glowData = new Float32Array(4 * STRIP_FLOATS)
   const rippleData = new Float32Array(slots * 4)
   let width = canvas.width
   let broken = false
@@ -405,9 +525,20 @@ export function createPondRenderer(
     data: Float32Array,
     alpha: number,
     count: number,
+    role: number,
+    nightFactor: number,
   ) => {
     gl.bindTexture(gl.TEXTURE_2D, t)
     gl.uniform1f(uniform(textured, 'u_alpha'), alpha)
+    gl.uniform1f(uniform(textured, 'u_role'), role)
+    gl.uniform1f(uniform(textured, 'u_night'), nightFactor)
+    gl.uniform4f(
+      uniform(textured, 'u_box'),
+      POND_BOX.x,
+      POND_BOX.y,
+      POND_BOX.w,
+      POND_BOX.h,
+    )
     upload(data)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, count)
   }
@@ -462,8 +593,9 @@ export function createPondRenderer(
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       if (broken && !gl.isContextLost()) onLost()
     },
-    draw(fishes, ripples, time) {
+    draw(fishes, ripples, time, night = false) {
       if (gl.isContextLost() || broken) return
+      const nightFactor = night ? 1 : 0
       const live = ripples.filter((r) => !rippleDone(r)).slice(-slots)
       rippleData.fill(-1)
       live.forEach((r, i) =>
@@ -476,8 +608,9 @@ export function createPondRenderer(
       // The pond floor and the fish go into the scene texture first.
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneBuffer)
       gl.disable(gl.SCISSOR_TEST)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       select(textured)
-      drawTexture(pondTexture, fullQuad, 1, 4)
+      drawTexture(pondTexture, fullQuad, 1, 4, 0, nightFactor)
 
       scissorToPond()
       const shown = fishes.filter((fish) => fish.mode !== 'away')
@@ -492,10 +625,28 @@ export function createPondRenderer(
           { x: fish.length * 0.07, y: fish.length * 0.13 },
           strip,
         )
-        drawTexture(shadows[fish.sprite], strip, SHADOW_ALPHA, count * 2)
+        drawTexture(
+          shadows[fish.sprite],
+          strip,
+          night ? NIGHT_SHADOW_ALPHA : SHADOW_ALPHA,
+          count * 2,
+          3,
+          nightFactor,
+        )
+      }
+      if (night) {
+        select(glow)
+        gl.blendFunc(gl.ONE, gl.ONE)
+        for (const fish of shown) {
+          glowQuadVertices(fish.line, fish.length, fish.heading, glowData)
+          upload(glowData)
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        }
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       }
       for (const fish of shown) {
         select(fins)
+        gl.uniform1f(uniform(fins, 'u_night'), nightFactor)
         finQuads(fish, finData)
         upload(finData)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
@@ -507,7 +658,7 @@ export function createPondRenderer(
           undefined,
           strip,
         )
-        drawTexture(bodies[fish.sprite], strip, 1, count * 2)
+        drawTexture(bodies[fish.sprite], strip, 1, count * 2, 1, nightFactor)
       }
 
       // Then that scene, seen through the moving water.
@@ -525,6 +676,7 @@ export function createPondRenderer(
         POND_BOX.h,
       )
       gl.uniform1f(uniform(water, 'u_time'), time)
+      gl.uniform1f(uniform(water, 'u_night'), nightFactor)
       gl.uniform3f(
         uniform(water, 'u_water'),
         WATER.swell,
@@ -536,13 +688,14 @@ export function createPondRenderer(
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 
       select(textured)
-      drawTexture(padsTexture, fullQuad, 1, 4)
+      drawTexture(padsTexture, fullQuad, 1, 4, 2, nightFactor)
 
       if (live.length) {
         scissorToPond()
         select(rings)
         gl.uniform4fv(uniform(rings, 'u_ripples'), rippleData)
         gl.uniform1f(uniform(rings, 'u_px'), vw / width)
+        gl.uniform1f(uniform(rings, 'u_night'), nightFactor)
         upload(fullQuad)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       }
@@ -554,7 +707,7 @@ export function createPondRenderer(
       gl.deleteTexture(sceneTexture)
       gl.deleteFramebuffer(sceneBuffer)
       gl.deleteBuffer(buffer)
-      for (const p of [textured, fins, rings, water]) gl.deleteProgram(p)
+      for (const p of [textured, fins, glow, rings, water]) gl.deleteProgram(p)
     },
   }
 }

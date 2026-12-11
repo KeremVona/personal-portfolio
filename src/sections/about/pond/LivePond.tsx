@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import bodyMeta0 from '../../../assets/about/koi-body-0.webp?w=260;390&format=webp&quality=80&as=metadata'
 import bodyMeta1 from '../../../assets/about/koi-body-1.webp?w=260;390&format=webp&quality=80&as=metadata'
 import bodyMeta2 from '../../../assets/about/koi-body-2.webp?w=260;390&format=webp&quality=80&as=metadata'
@@ -8,6 +8,7 @@ import shadowMeta2 from '../../../assets/about/koi-shadow-2.webp?w=260;390&forma
 import padsMeta from '../../../assets/about/pads.webp?w=480;720;960&format=webp&quality=76&as=metadata'
 import pondMeta from '../../../assets/about/pond.webp?w=480;720;960&format=webp&quality=76&as=metadata'
 import { ABOUT } from '../../../content/about'
+import { useTheme } from '../../../theme/useTheme'
 import {
   MAX_RIPPLES,
   addRipple,
@@ -85,8 +86,11 @@ export default function LivePond({
   running = true,
 }: LivePondProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const { theme } = useTheme()
+  const nightRef = useRef(theme === 'night')
   const runningRef = useRef(running)
   const wake = useRef<() => void>(() => {})
+  const redraw = useRef<() => void>(() => {})
   const pond = useRef<{
     fishes: Fish[]
     ripples: Ripple[]
@@ -97,6 +101,12 @@ export default function LivePond({
     runningRef.current = running
     wake.current()
   }, [running])
+
+  // Redraw synchronously on theme switch so View Transitions capture the updated pond.
+  useLayoutEffect(() => {
+    nightRef.current = theme === 'night'
+    redraw.current()
+  }, [theme])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -141,7 +151,7 @@ export default function LivePond({
       })
       for (let i = ripples.length - 1; i >= 0; i--)
         if (rippleDone(ripples[i])) ripples.splice(i, 1)
-      renderer.draw(fishes, ripples, time % WATER_CLOCK)
+      renderer.draw(fishes, ripples, time % WATER_CLOCK, nightRef.current)
       frames++
       schedule()
     }
@@ -156,11 +166,13 @@ export default function LivePond({
       }
     }
     wake.current = schedule
+    redraw.current = () =>
+      renderer?.draw(fishes, ripples, time % WATER_CLOCK, nightRef.current)
 
     const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       renderer?.resize(canvas.offsetWidth, canvas.offsetHeight, dpr)
-      renderer?.draw(fishes, ripples, time % WATER_CLOCK)
+      renderer?.draw(fishes, ripples, time % WATER_CLOCK, nightRef.current)
     }
     const resizer = new ResizeObserver(size)
     const watcher = new IntersectionObserver((entries) => {
@@ -216,6 +228,7 @@ export default function LivePond({
       document.removeEventListener('visibilitychange', schedule)
       renderer?.destroy()
       wake.current = () => {}
+      redraw.current = () => {}
       pond.current = null
       if (import.meta.env.DEV) delete window.__pond
     }

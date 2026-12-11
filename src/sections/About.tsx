@@ -27,7 +27,7 @@ export function About() {
     <Section id="about" className="sky-about">
       <div className="grid items-center gap-7 md:grid-cols-[38%_1fr] md:gap-[6%]">
         <Reveal className="mx-auto w-[68%] max-w-[320px] md:mx-0 md:w-full md:max-w-none">
-          <div className="relative -rotate-[1.6deg] bg-[#f2ead8] shadow-[0_14px_30px_-12px_rgb(21_38_74/0.28),0_2px_6px_rgb(21_38_74/0.08)] night:shadow-[0_14px_32px_-12px_rgb(4_16_34/0.6),0_2px_6px_rgb(4_16_34/0.25)]">
+          <div className="relative -rotate-[1.6deg] bg-[#f2ead8] shadow-[0_14px_30px_-12px_rgb(21_38_74/0.28),0_2px_6px_rgb(21_38_74/0.08)] night:bg-[#a4aebd] night:shadow-[0_14px_32px_-12px_rgb(4_16_34/0.6),0_2px_6px_rgb(4_16_34/0.25)]">
             <PondLayer>
               <img
                 src={KOI[1]?.src ?? KOI[0].src}
@@ -38,7 +38,7 @@ export function About() {
                 alt={ABOUT.imageAlt}
                 loading="lazy"
                 decoding="async"
-                className="block h-auto w-full"
+                className="block h-auto w-full night:brightness-[0.68] night:contrast-[1.12] night:hue-rotate-[8deg] night:saturate-[0.9]"
               />
             </PondLayer>
           </div>

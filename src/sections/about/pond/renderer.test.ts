@@ -4,6 +4,7 @@ import {
   VERTEX,
   addRipple,
   fragmentShaders,
+  glowQuadVertices,
   rippleDone,
   rippleSlots,
   type Ripple,
@@ -93,9 +94,71 @@ describe('shaders', () => {
         )
   })
 
-  it('size the ripple arrays to the slots', () => {
-    const { water, rings } = fragmentShaders(8)
-    expect(water).toContain('u_ripples[8]')
-    expect(rings).toContain('u_ripples[8]')
+  it('size the ripple arrays to the slots and stay inside the WebGL1 16-vector budget', () => {
+    const slots = rippleSlots(16)
+    const { water, rings } = fragmentShaders(slots)
+    expect(water).toContain(`u_ripples[${slots}]`)
+    expect(rings).toContain(`u_ripples[${slots}]`)
+    const nonSamplerNonArray = [
+      ...water.matchAll(/uniform\s+(?!sampler2D\b)\w+\s+\w+\s*;/g),
+    ].length
+    expect(nonSamplerNonArray + slots).toBeLessThanOrEqual(16)
+  })
+
+  it('include the night lantern glow shader and never use inverted numeric smoothstep edges', () => {
+    const shaders = fragmentShaders(8)
+    expect(shaders.glow).toContain('gl_FragColor')
+    for (const source of Object.values(shaders)) {
+      for (const match of source.matchAll(
+        /smoothstep\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,/g,
+      )) {
+        expect(Number(match[1])).toBeLessThan(Number(match[2]))
+      }
+    }
+  })
+})
+
+describe('glowQuadVertices', () => {
+  it('places a finite, centred glow quad around the koi front-mid body', () => {
+    const line = Array.from({ length: 11 }, (_, i) => ({
+      x: 500 - i * 20,
+      y: 600,
+    }))
+    const quad = glowQuadVertices(line, 300, 0)
+    expect(quad).toHaveLength(16)
+    for (const v of quad) expect(Number.isFinite(v)).toBe(true)
+    // Centre of the 4 corners equals the anchor point (index round(10 * 0.35) = 4 → x = 420, y = 600).
+    const avgX = (quad[0] + quad[4] + quad[8] + quad[12]) / 4
+    const avgY = (quad[1] + quad[5] + quad[9] + quad[13]) / 4
+    expect(avgX).toBeCloseTo(420, 4)
+    expect(avgY).toBeCloseTo(600, 4)
+    // Half-extents: rx = 300 * 0.52 * 1.15 = 179.4, ry = 300 * 0.52 * 0.72 = 112.32
+    expect(Math.abs(quad[8] - quad[0]) / 2).toBeCloseTo(300 * 0.52 * 1.15, 3)
+    expect(Math.abs(quad[5] - quad[1]) / 2).toBeCloseTo(300 * 0.52 * 0.72, 3)
+    // UV corners: (0,0), (0,1), (1,0), (1,1)
+    expect([
+      quad[2],
+      quad[3],
+      quad[6],
+      quad[7],
+      quad[10],
+      quad[11],
+      quad[14],
+      quad[15],
+    ]).toEqual([0, 0, 0, 1, 1, 0, 1, 1])
+  })
+
+  it('rotates the glow quad cleanly along a 90-degree heading', () => {
+    const line = [{ x: 100, y: 200 }]
+    const quad = glowQuadVertices(line, 200, Math.PI / 2)
+    // At 90deg, local x maps to +y and local y maps to -x.
+    expect(Math.abs(quad[9] - quad[1]) / 2).toBeCloseTo(200 * 0.52 * 1.15, 3)
+    expect(Math.abs(quad[4] - quad[0]) / 2).toBeCloseTo(200 * 0.52 * 0.72, 3)
+  })
+
+  it('zeroes a reused output buffer when the centreline is empty', () => {
+    const out = new Float32Array(16).fill(99)
+    expect(glowQuadVertices([], 300, 0, out)).toBe(out)
+    expect([...out]).toEqual(new Array(16).fill(0))
   })
 })
