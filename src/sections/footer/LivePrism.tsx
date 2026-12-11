@@ -1,4 +1,10 @@
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { Theme } from '../../theme/themeLogic'
 import {
   PRISM_CLOCK_WRAP,
@@ -108,7 +114,7 @@ export default function LivePrism({
   const wakeRef = useRef<(forceDraw?: boolean) => void>(() => {})
   const clearRef = useRef<() => void>(() => {})
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     themeRef.current = theme
     runningRef.current = running
     onCursorRef.current = onCursor

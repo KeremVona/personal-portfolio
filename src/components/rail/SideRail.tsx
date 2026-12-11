@@ -88,7 +88,10 @@ export function SideRail() {
     const calmQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 
     const update = () => {
-      frame = 0
+      if (frame) {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
       const vh = window.innerHeight
       const doc = document.documentElement
       const max = Math.max(1, doc.scrollHeight - vh)
@@ -205,7 +208,9 @@ export function SideRail() {
     calmQuery?.addEventListener('change', schedule)
     const resizer = new ResizeObserver(schedule)
     resizer.observe(document.body)
-    const themeWatch = new MutationObserver(schedule)
+    // Update on the data-theme microtask (before the async View Transition snapshot)
+    // so rail tones and thread gradient are already in their final theme.
+    const themeWatch = new MutationObserver(update)
     themeWatch.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-theme'],

@@ -49,7 +49,7 @@ export function Hero() {
       ref={heroRef}
       id="top"
       aria-labelledby="hero-title"
-      className="relative min-h-[max(100svh,600px)] overflow-clip"
+      className="relative min-h-[max(100svh,600px)] overflow-clip bg-sky-deep night:bg-night-top"
     >
       {/* Only the current theme's pictures load; a switch crossfades (ThemedLayers). */}
       <ThemedLayers theme={theme}>

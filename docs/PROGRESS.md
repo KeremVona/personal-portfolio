@@ -12,7 +12,7 @@ _Last updated: 2026-12-11_
 | Projects | `specs/2026-11-21-projects-design.md` | `plans/2026-11-21-projects.md` | Notes below |
 | Experience | `specs/2026-11-21-experience-design.md` | `plans/2026-11-21-experience.md` | Notes below |
 | Sky redesign | `specs/2026-11-24-sky-redesign-design.md` | `plans/2026-11-24-sky-redesign.md` | Footer palette everywhere, one sky, Projects windows, Experience timeline |
-| Night mode | `specs/2026-11-25-night-mode-design.md` | `plans/2026-11-25-night-mode.md` | Night art for hero and footer, option C in between, TV glow; follows the device, sun/moon button |
+| Night mode | `specs/2026-11-25-night-mode-design.md`, transitions & moonlit pond: `specs/2026-12-11-moonlit-pond-and-twilight-transition-design.md` | `plans/2026-11-25-night-mode.md` | Night art for hero and footer, option C in between, TV glow, Moonlit Lantern Koi pond, Dusk/Dawn circular View Transition |
 | Side rail (replaces the top nav) | `specs/2026-12-07-side-rail-design.md` | `plans/2026-12-07-side-rail.md` | Notes below |
 | Footer (Contact) | `specs/2026-11-21-footer-design.md`, look replaced by `specs/2026-11-22-footer-sky-design.md` | `plans/2026-11-21-footer.md`, `plans/2026-11-22-footer-sky.md` | Notes below |
 
@@ -37,6 +37,7 @@ _Last updated: 2026-12-11_
   - **Code:** `src/sections/about/` (swimming in `pond/swim.ts`, tested; drawing in `pond/renderer.ts`); art from `npm run art:about`.
   - **Changed from the prototype:** fish now brake and turn harder near the edge, because the approved prototype let them drift out of the pond.
   - **Water (2026-11-27, `specs/2026-11-27-pond-water-design.md`):** Kerem said the fish sometimes didn't look underwater. The floor and fish are now drawn into a texture and shown through moving water: a slow shimmer, drifting light lines, click ripples that bend what's under them, and small wakes behind fast fish (`stepWake` in `swim.ts`, tested). Pads stay crisp on top. It costs about 0.2 ms more per frame on a phone-sized pond (software rendering).
+  - **Moonlit Lantern Koi at Night (2026-12-11, `specs/2026-12-11-moonlit-pond-and-twilight-transition-design.md`):** In Night mode, the pond grades into deep midnight-velvet water with cool moonlit lily pads, dimmed archival paper border, upper moonbeam reflection, sparse twinkling starlight glints warped by ripples, silver ripple rings, and a soft warm coral-amber underwater lantern glow under each koi. Day mode stays untouched; the still `koi.webp` fallback carries a matching night CSS grade.
 - Section headings now have an eyebrow (`SectionHeading`).
 - A native scroll `Reveal` component (no animation library).
 - Deep links like `/#projects` now scroll to their section.
@@ -72,7 +73,7 @@ All spec and plan paths are under `docs/superpowers/`.
 
 ## Open after the sky redesign
 
-- **Kerem judges the night mode by eye:** the starfield refilled behind the night cloud (a very faint edge in the Milky Way left of the computer's old spot), how strong the TV glow should be, and the koi painting at night.
+- **Kerem judges the night mode by eye:** the starfield refilled behind the night cloud (a very faint edge in the Milky Way left of the computer's old spot) and how strong the TV glow should be.
 
 - **Kerem judges the About painting and pond on the new sky.** They are watercolour; if they look out of place, he may ask for them to be removed.
 

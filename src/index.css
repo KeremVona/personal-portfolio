@@ -769,3 +769,74 @@ html[data-theme='night'].at-footer {
     padding-right: max(1.5rem, calc(13.75rem - (100vw - 72rem) / 2));
   }
 }
+
+/* Circular twilight / dawn theme transition (Option 2: Dusk expands, Dawn retracts).
+   Keep the top-layer transition overlay non-blocking so mid-flight clicks still reach controls.
+   See docs/superpowers/specs/2026-12-11-moonlit-pond-and-twilight-transition-design.md. */
+html[data-theme-snap] *,
+html[data-theme-snap] *::before,
+html[data-theme-snap] *::after {
+  transition: none !important;
+}
+
+html[data-theme-transition]::view-transition,
+html[data-theme-transition]::view-transition-group(root),
+html[data-theme-transition]::view-transition-image-pair(root),
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  pointer-events: none;
+}
+
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition='to-night']::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-theme-transition='to-night']::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-circle-expand 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-theme-transition='to-day']::view-transition-new(root) {
+  z-index: 1;
+}
+
+html[data-theme-transition='to-day']::view-transition-old(root) {
+  z-index: 2;
+  animation: theme-circle-retract 560ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes theme-circle-expand {
+  from {
+    clip-path: circle(0px at var(--theme-x, 100%) var(--theme-y, 0px));
+  }
+  to {
+    clip-path: circle(
+      var(--theme-r, 150vmax) at var(--theme-x, 100%) var(--theme-y, 0px)
+    );
+  }
+}
+
+@keyframes theme-circle-retract {
+  from {
+    clip-path: circle(
+      var(--theme-r, 150vmax) at var(--theme-x, 100%) var(--theme-y, 0px)
+    );
+  }
+  to {
+    clip-path: circle(0px at var(--theme-x, 100%) var(--theme-y, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

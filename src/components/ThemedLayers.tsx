@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import type { Theme } from '../theme/themeLogic'
 
 const FADE_MS = 400
@@ -37,15 +37,19 @@ export function ThemedLayers({
   const [layers, setLayers] = useState<Layer[]>(() => [
     { theme, id: 0, leaving: false },
   ])
-  const nextId = useRef(1)
 
-  useEffect(() => {
-    setLayers((current) =>
-      current[0].theme === theme
-        ? current
-        : [{ theme, id: nextId.current++, leaving: false }, ...current],
+  // Adjust synchronously during render when `theme` changes so flushSync inside
+  // a View Transition commits the new layer before the `new` snapshot, with no
+  // cascading effect render. During a View Transition the circular wave is itself
+  // the crossfade, so swap directly with no ghost layer.
+  if (layers[0].theme !== theme) {
+    const next = { theme, id: layers[0].id + 1, leaving: false }
+    setLayers(
+      document.documentElement.dataset.themeTransition
+        ? [next]
+        : [next, ...layers],
     )
-  }, [theme])
+  }
 
   // Remove layers once they have faded out.
   useEffect(() => {
@@ -74,7 +78,7 @@ export function ThemedLayers({
         onError: () => loaded(layer.id),
         // A layer added by a switch loads now, even if it is a lazy, off-screen picture.
         loading: layer.id > 0 ? 'eager' : undefined,
-        className: `transition-opacity duration-[400ms] ease-out motion-reduce:transition-none ${layer.leaving ? 'opacity-0' : ''}`,
+        className: `themed-layer transition-opacity duration-[400ms] ease-out motion-reduce:transition-none ${layer.leaving ? 'opacity-0' : ''}`,
       })}
     </Fragment>
   ))
