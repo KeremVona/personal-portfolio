@@ -2,13 +2,13 @@
 
 A single-page portfolio for Kerem, a final-year Software Engineering student (graduating June 2027) aiming for **full-stack web roles**.
 
-**Look:** the page lives in the footer's world (`docs/superpowers/specs/2026-11-24-sky-redesign-design.md`). The hero is Kerem's old computer on a floating cloud in a deep sky (`2026-11-24-sky-hero-design.md`); the cloud shies away from a nearby cursor. Below it the page is one sky that deepens from cream to the footer's deep blue, where a hilltop computer sits. Projects are classic '80s computer windows; Experience is one straight timeline. Colours come from the footer picture. **Night mode** (`2026-11-25-night-mode-design.md`): the same world at night from Kerem's night art, following the device by default with a sun/moon button; the TV glows. **Navigation** is a side rail (`2026-12-07-side-rail-design.md`): a soft thread on the right with a dot per section, a dandelion seed drifting down it as you scroll, and the section names beside it (the current one big); under 1280px a section pill at the bottom instead. It replaced the top nav.
+**Look:** the page lives in the footer's world (`docs/superpowers/specs/2026-11-24-sky-redesign-design.md`). The hero is Kerem's old computer on a floating cloud in a deep sky (`2026-11-24-sky-hero-design.md`); the cloud shies away from a nearby cursor. Below it the page is one sky that deepens from cream to the footer's deep blue, where a hilltop computer sits. Projects are classic '80s computer windows; in Experience each job rests on its own cloud (`2026-12-24-experience-clouds-design.md`), on the way down from the hero's cloud to the footer's hill. Colours come from the footer picture. **Night mode** (`2026-11-25-night-mode-design.md`): the same world at night from Kerem's night art, following the device by default with a sun/moon button; the TV glows. **Navigation** is a side rail (`2026-12-07-side-rail-design.md`): a soft thread on the right with a dot per section, a dandelion seed drifting down it as you scroll, and the section names beside it (the current one big); under 1280px a section pill at the bottom instead. It replaced the top nav.
 
 **Read these before doing anything:**
 
 1. `docs/PROGRESS.md`: what's done, what's next, and the open/deferred items.
 2. `docs/superpowers/specs/2026-11-20-portfolio-foundation-design.md`: the binding foundation (goals, stack, tokens, quality bar, hosting).
-3. `docs/superpowers/specs/2026-11-21-hero-design.md` (its background and motion are replaced by `2026-11-22-hero-still-design.md`, then by `2026-11-24-sky-hero-design.md`), `2026-11-21-about-design.md`, `2026-11-21-projects-design.md`, `2026-11-21-experience-design.md` and `2026-11-21-footer-design.md` (its look is replaced by `2026-11-22-footer-sky-design.md`): the hero, nav, About, Projects, Experience and footer designs (built). The colours and the Projects and Experience look are replaced by `2026-11-24-sky-redesign-design.md`.
+3. `docs/superpowers/specs/2026-11-21-hero-design.md` (its background and motion are replaced by `2026-11-22-hero-still-design.md`, then by `2026-11-24-sky-hero-design.md`), `2026-11-21-about-design.md`, `2026-11-21-projects-design.md`, `2026-11-21-experience-design.md` and `2026-11-21-footer-design.md` (its look is replaced by `2026-11-22-footer-sky-design.md`): the hero, nav, About, Projects, Experience and footer designs (built). The colours and the Projects and Experience look are replaced by `2026-11-24-sky-redesign-design.md`, and Experience's again by `2026-12-24-experience-clouds-design.md`.
 4. Any newer spec in `docs/superpowers/specs/`. Each section gets its own spec before it is built.
 
 ## How we work (Kerem's preferences)
@@ -41,6 +41,7 @@ The stack: Vite 8 · React 19 · TypeScript 7 (strict) · **Tailwind CSS v4 via 
 | `npm run art:hero`                                            | Regenerate the hero layers (day and night), cloud box and share image (needs `reference/647386481.png` and `hero-dark.png`) |
 | `npm run art:about`                                           | Regenerate the About painting and its pond pieces (needs `reference/671.png`)                                               |
 | `npm run art:footer`                                          | Regenerate the footer sky, day and night (needs the private `reference/674561874.png` and `footer-dark.png`)                |
+| `npm run art:experience`                                      | Regenerate the Experience clouds and stars from the committed hero layers (run it after `art:hero`)                         |
 | `npm run art:agritech <dir>`                                  | Regenerate the AgriTech screenshots and clips from the AgriTech repo's `docs/media/readme` folder                           |
 | `npm run art:encircled <dir>`                                 | The same for Encircled, from its repo's `docs/readme` folder                                                                |
 
@@ -49,7 +50,7 @@ The stack: Vite 8 · React 19 · TypeScript 7 (strict) · **Tailwind CSS v4 via 
 ## Where things live
 
 ```
-src/index.css           Tailwind import + footer-palette tokens in @theme (pinned by src/theme/palette.test.ts), the .sky-* section gradients, .window and .timeline
+src/index.css           Tailwind import + footer-palette tokens in @theme (pinned by src/theme/palette.test.ts), the .sky-* section gradients, .window, and Experience's .perch and .cloud
 src/theme/              themeLogic (pure, tested), useTheme (data-theme on <html>, set before paint by index.html), contrast + palette tests
 src/content/            Typed site content (profile, links, experience, projects, SECTIONS)
 src/components/         rail/ (SideRail: thread, seed, names, buttons, phone pill; railLogic pure + tests; Seed SVG), ThemeToggle, ThemedLayers (current theme's picture only, crossfade on switch), Section + SectionHeading (eyebrow + h2), Reveal, SkipLink
@@ -57,7 +58,7 @@ src/hooks/              useInitialHashScroll
 src/sections/Hero.tsx   Hero copy and layout; hero/ holds cloudLogic.ts (pure, tested: placement, shy target, spring), useCloudPlacement, useShyCloud, heroArt.ts
 src/sections/about/     PondLayer (loads the pond lazily over the painting); pond/swim.ts (pure, tested), pond/renderer.ts (WebGL1), pond/LivePond.tsx
 src/sections/projects/  projectLogic.ts (pure, tested), ProjectCard (a .window), ProjectPanel (native <dialog>; CSS in index.css), art.ts
-src/sections/experience/ experienceLogic.ts (pure, tested; newest first), ExperienceCard (a card on the timeline)
+src/sections/experience/ experienceLogic.ts (pure, tested; newest first), ExperienceCard, Cloud (one themed cloud layer), StatValue (the count-up); layout in Experience.tsx
 src/sections/footer/    footerLogic.ts (pure, tested), CopyEmailButton, PrismLayer (lazy WebGL1 press-and-hold prism over the computer: prismLogic.ts pure + tested, prismRenderer.ts, LivePrism.tsx); Footer.tsx is the contact section over the hilltop-computer sky (geometry: .sky-footer in index.css)
 src/assets/hero/        Committed sky background (+ portrait crop), the cloud layer and its box (made by scripts/prepare-hero-art.mjs)
 public/                 Résumé PDF (published as is, phone number included, by Kerem's choice), og-image.jpg, favicon, robots.txt
@@ -76,6 +77,7 @@ docs/superpowers/       Specs (decisions) and plans (how each piece was built)
   - the picture is still, except the cloud's shy reaction to a nearby mouse (radius 1.3× its half-width, up to 28px at 1440px wide, 2° tilt, a soft critically damped spring; only with a hovering mouse, motion allowed and the wide layout), agreed 2026-11-24,
   - the cloud's place: about 64% across on wide screens, clear of the copy; centred under the copy on narrow ones.
 - **Text over the hero:** the copy is cream; `npm run art:hero` deepens the sky behind it (step 6 of the script) and the secondary button has a deep-blue fill, which is what makes it pass AA. Re-measure on real pixels if the copy or the picture changes.
+- **Experience's clouds are sized from one variable, `--card-w` in `index.css`.** The gap between jobs (`--step`), how far a cloud hangs (`--hang`) and the room above the sky text (`--clear`) follow from it, and that is what keeps text off the clouds. Change them together and re-check at 768, 1280 and 1440px.
 - **Night mode works by re-pointing the day colour tokens inside the sections** (`[data-theme='night'] :is(#about, #projects, #experience)` in index.css), so most classes need no `night:` variant. The rail, hero and footer handle night themselves. Headless Chrome follows the OS colour scheme: checks must emulate `prefers-color-scheme` explicitly.
 - **Browser testing in the Claude desktop app:** when the Browser pane is hidden, animation frames are throttled or frozen, and IntersectionObserver may not fire (so `Reveal` content stays hidden). Use headless Chrome over CDP against `npm run preview` for screenshots and scripted checks.
 - **Subagents on Claude Fable 5.2 failed** because the account needs usage credits. Kerem also said no Opus subagents (2026-11-24): use Sonnet for reviewer subagents.

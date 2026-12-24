@@ -15,6 +15,7 @@
     "art:hero": "node scripts/prepare-hero-art.mjs",
     "art:about": "node scripts/prepare-about-art.mjs",
     "art:footer": "node scripts/prepare-footer-art.mjs",
+    "art:experience": "node scripts/prepare-experience-art.mjs",
     "art:agritech": "node scripts/prepare-project-media.mjs agritech",
     "art:encircled": "node scripts/prepare-project-media.mjs encircled"
   },

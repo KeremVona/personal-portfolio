@@ -479,125 +479,248 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
 }
 
 /*
- * Experience's timeline. A single continuous scroll-lit track sits beside the list,
- * spanning from the first role's dot to the last. --dot-y is the centre of a card's
- * first heading line: the date (20px + 8px) above the card on phones, plus the card's
- * top padding and half the heading's 28px line.
+ * Experience: each job rests on its own cloud, going down through the sky.
+ * Everything is sized from --card-w, the card's width, so the clouds, the gaps and the
+ * room above the sky text keep their proportions. A cloud hangs about 0.3 of a card
+ * below its card; the next job starts higher than that, on the other side, and its sky
+ * text starts lower (--clear), so text never lands on a cloud.
+ * See docs/superpowers/specs/2026-12-24-experience-clouds-design.md.
  */
-.timeline-wrap {
-  --rail-x: 9px;
-  --gap: 1.5rem;
-  --dot-y: calc(28px + 20px + 14px);
-}
-
-.timeline-track {
-  position: absolute;
-  top: var(--dot-y);
-  left: calc(var(--rail-x) - 1px);
-  width: 2px;
-  background: rgb(251 247 238 / 0.28);
-  pointer-events: none;
-}
-
-.timeline-fill {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    var(--color-dandelion),
-    var(--color-cream) 35%,
-    var(--color-cream)
-  );
-  box-shadow: 0 0 10px rgb(251 247 238 / 0.45);
-  transform-origin: top;
-  transform: scaleY(1);
-}
-
-.timeline {
-  display: grid;
-  gap: var(--gap);
-}
-
-.timeline > li {
+.sky-experience {
   position: relative;
-  padding-left: 32px;
+  isolation: isolate;
+  overflow-x: clip; /* clouds reach past the edge on phones */
 }
 
-.timeline-dot {
-  position: absolute;
-  z-index: 2;
-  top: calc(var(--dot-y) - 7px);
-  left: calc(var(--rail-x) - 7px);
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--color-sky-deep);
-  border-radius: 50%;
-  background: rgb(251 247 238 / 0.58);
-  transition:
-    transform 200ms ease,
-    background-color 200ms ease,
-    box-shadow 200ms ease;
+.perches {
+  --hang: 0.3; /* how far a cloud hangs below its card, in cards */
+  --step: 0.14; /* the gap between two cards from md up, in cards */
+  container-type: inline-size;
 }
 
-.timeline > li[data-lit='true'] .timeline-dot:not([data-now]) {
-  background: var(--color-cream);
+.perch {
+  --card-w: 100cqw;
+  --sink: 0.09; /* how far the cloud's top overlaps the card, in cards */
+  position: relative;
+  display: grid;
+  grid-template-areas: 'when' 'stats' 'card';
+  padding-bottom: calc(var(--card-w) * var(--hang) + 1.75rem);
 }
 
-.timeline-dot[data-now] {
-  background: var(--color-dandelion);
+.perch:first-child {
+  --sink: 0.19; /* the dandelions stand in front of the card */
 }
 
-.timeline-date {
-  height: 20px;
-  margin-bottom: 8px;
-  font: 13px/20px var(--font-mono);
-  color: rgb(251 247 238 / 0.78);
-  transition:
-    color 180ms ease,
-    transform 180ms ease;
+.perch:last-child {
+  padding-bottom: calc(var(--card-w) * var(--hang) - 3rem);
 }
 
-.timeline > li[data-lit='true'] .timeline-date {
-  color: var(--color-cream);
+.perch-when {
+  grid-area: when;
+  margin-bottom: 1rem;
 }
 
-.timeline > li:hover .timeline-dot,
-.timeline > li:focus-within .timeline-dot {
-  box-shadow: 0 0 12px rgb(251 247 238 / 0.75);
+.perch-stats {
+  grid-area: stats;
+  margin-bottom: 1.25rem;
 }
 
-.timeline > li:hover .timeline-dot[data-now],
-.timeline > li:focus-within .timeline-dot[data-now] {
-  box-shadow: 0 0 14px var(--color-dandelion);
-}
-
-.timeline > li:hover .timeline-date,
-.timeline > li:focus-within .timeline-date {
-  color: #fff;
+.perch-rest {
+  position: relative;
+  grid-area: card;
 }
 
 .exp-card {
+  /* The cloud covers the card's foot, so its text ends above that. */
+  padding-bottom: calc(var(--card-w) * var(--sink) + 0.75rem);
+  box-shadow: 0 24px 44px -26px rgb(12 28 66 / 0.55);
   transition:
     box-shadow 180ms ease-out,
     border-color 180ms ease-out;
 }
 
-.timeline > li:hover .exp-card,
-.timeline > li:has(:focus-visible) .exp-card {
-  box-shadow: 0 12px 26px -12px rgb(8 18 36 / 0.34);
+.perch:first-child .exp-company {
+  font-size: 1.75rem;
+}
+
+.now-dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-dandelion);
+  box-shadow: 0 0 12px var(--color-dandelion);
+}
+
+.cloud {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* On the sky's side a cloud reaches less far than the column gap, so it can't touch the
+   text there however long that is. */
+.cloud-main {
+  top: calc(100% - var(--card-w) * var(--sink));
+  left: -10%;
+  width: 116%;
+  scale: var(--turn, 1) 1;
+}
+
+/* A smaller cloud in front, to give each job's cloud its own outline. */
+.cloud-puff {
+  top: calc(100% + var(--card-w) * var(--puff-y));
+  left: var(--puff-x);
+  width: var(--puff-w);
+  scale: calc(var(--turn, 1) * -1) 1;
+}
+
+.perch:nth-child(4n + 2) {
+  --turn: -1;
+  --puff-x: 48%;
+  --puff-y: 0.09;
+  --puff-w: 57%;
+}
+
+.perch:nth-child(4n + 3) {
+  --puff-x: -7%;
+  --puff-y: 0.12;
+  --puff-w: 50%;
+}
+
+.perch:nth-child(4n) {
+  --puff-x: 6%;
+  --puff-y: 0.08;
+  --puff-w: 66%;
+}
+
+.perch:nth-child(4n + 5) {
+  --turn: -1;
+  --puff-x: 30%;
+  --puff-y: 0.11;
+  --puff-w: 60%;
+}
+
+.cloud-far {
+  display: none;
+}
+
+.perch:hover .exp-card,
+.perch:has(:focus-visible) .exp-card {
+  box-shadow: 0 30px 46px -24px rgb(8 18 36 / 0.6);
   border-color: rgb(21 38 74 / 0.16);
 }
 
-[data-theme='night'] .timeline > li:hover .exp-card,
-[data-theme='night'] .timeline > li:has(:focus-visible) .exp-card {
-  box-shadow:
-    0 12px 28px -10px rgb(4 16 34 / 0.65),
-    0 0 0 1px rgb(156 194 240 / 0.3);
-  border-color: rgb(156 194 240 / 0.3);
+[data-theme='night'] .exp-card {
+  border-color: rgb(156 194 240 / 0.22);
+  box-shadow: 0 24px 44px -20px rgb(2 8 20 / 0.8);
+}
+
+[data-theme='night'] .perch:hover .exp-card,
+[data-theme='night'] .perch:has(:focus-visible) .exp-card {
+  border-color: rgb(156 194 240 / 0.42);
+}
+
+/* From md: the card on one side, open sky on the other, swapping at every job. */
+@media (min-width: 48rem) {
+  .perch {
+    --card-w: min(66.5cqw, 700px);
+    --clear: 0px;
+    grid-template-areas: 'card when' 'card stats';
+    grid-template-columns: var(--card-w) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(1.75rem, 5cqw, 3.5rem);
+    align-items: start;
+    padding-bottom: calc(var(--card-w) * var(--step));
+  }
+
+  .perch:last-child {
+    padding-bottom: calc(var(--card-w) * var(--hang) - 3rem);
+  }
+
+  .perch:nth-child(even) {
+    grid-template-areas: 'when card' 'stats card';
+    grid-template-columns: minmax(0, 1fr) var(--card-w);
+    text-align: right;
+  }
+
+  .perch:nth-child(even) .perch-rest {
+    text-align: left;
+  }
+
+  .perch:nth-child(even) .perch-stats {
+    justify-content: flex-end;
+  }
+
+  /* Clear of the cloud above: what hangs below this job's top edge, plus some air. */
+  .perch:not(:first-child) {
+    --clear: calc(var(--card-w) * (var(--hang) - var(--step)) + 1.75rem);
+  }
+
+  .perch-when {
+    margin-top: calc(var(--clear) + 1.5rem);
+  }
+
+  .perch-stats {
+    margin-top: 0.5rem;
+  }
+
+  .perch:nth-child(even) .cloud-main {
+    left: -6%;
+  }
+
+  /* A far cloud, in the empty sky under the dates. */
+  .cloud-far {
+    display: block;
+    position: relative;
+    z-index: -1;
+    grid-area: stats;
+    justify-self: end;
+    width: min(20cqw, 82%);
+    margin-top: 1.75rem;
+    opacity: 0.42;
+    filter: blur(1px);
+  }
+
+  .perch:nth-child(4n + 3) .cloud-far {
+    justify-self: center;
+    width: min(14cqw, 60%);
+    margin-top: 2.75rem;
+    opacity: 0.32;
+  }
+
+  .perch:nth-child(even) .cloud-far {
+    justify-self: start;
+    width: min(17cqw, 72%);
+    scale: -1 1;
+  }
+}
+
+/* The side rail's names are in the right margin: no white cloud behind them. */
+@media (min-width: 80rem) {
+  .perch:nth-child(even) .cloud-main {
+    width: calc(106% + 12px);
+  }
+
+  .perch:nth-child(4n + 2) {
+    --puff-x: 42%;
+  }
+}
+
+/* The hero's own stars, fading in from Projects and out into the footer's sky. */
+[data-theme='night'] .sky-experience::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: url('./assets/experience/stars.webp') top / 1500px auto;
+  mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent);
+  opacity: 0.42;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .timeline-dot[data-now]::after {
+  .now-dot::after {
     content: '';
     position: absolute;
     inset: -5px;
@@ -607,11 +730,6 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
     animation: now-pulse 3s ease-out infinite;
   }
 
-  .timeline > li:hover .timeline-dot,
-  .timeline > li:focus-within .timeline-dot {
-    transform: scale(1.24);
-  }
-
   .exp-card {
     transition:
       transform 180ms ease-out,
@@ -619,21 +737,41 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
       border-color 180ms ease-out;
   }
 
-  .timeline > li:hover .exp-card,
-  .timeline > li:has(:focus-visible) .exp-card {
-    transform: translateY(-2px);
+  .perch:hover .exp-card,
+  .perch:has(:focus-visible) .exp-card {
+    transform: translateY(-3px);
+  }
+
+  /* A cloud drifts up to meet its card as it scrolls in, and far clouds lag a little.
+     From below, so it never covers the card's text. Without scroll-driven animations
+     they simply sit still. */
+  @supports (animation-timeline: view()) {
+    .cloud-main,
+    .cloud-puff {
+      animation: cloud-meet ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 42%;
+    }
+
+    .cloud-far {
+      animation: cloud-drift linear both;
+      animation-timeline: view();
+    }
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .timeline-fill {
-    transform: scaleY(1) !important;
+@keyframes cloud-meet {
+  from {
+    translate: 0 clamp(1rem, 3cqw, 2.25rem);
   }
-  .timeline-dot:not([data-now]) {
-    background: var(--color-cream);
+}
+
+@keyframes cloud-drift {
+  from {
+    translate: -1rem 2.5rem;
   }
-  .timeline-date {
-    color: var(--color-cream);
+  to {
+    translate: 1rem -1rem;
   }
 }
 
@@ -646,41 +784,6 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
   100% {
     transform: scale(1.85);
     opacity: 0;
-  }
-}
-
-@media (min-width: 40rem) {
-  .timeline-wrap {
-    --dot-y: calc(28px + 24px + 14px);
-  }
-}
-
-/* From md: dates in a left column, level with each card's heading. */
-@media (min-width: 48rem) {
-  .timeline-wrap {
-    --rail-x: 162px;
-    --dot-y: calc(24px + 14px);
-  }
-
-  .timeline > li {
-    padding-left: 190px;
-  }
-
-  .timeline-date {
-    position: absolute;
-    top: calc(var(--dot-y) - 10px);
-    left: 0;
-    width: 144px;
-    margin: 0;
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .timeline > li:hover .timeline-date,
-    .timeline > li:focus-within .timeline-date {
-      transform: translateX(-2px);
-    }
   }
 }
 
@@ -773,14 +876,6 @@ html[data-theme='night'].at-footer {
         0 0 6px rgb(201 219 235 / 0.45);
     }
   }
-}
-
-[data-theme='night'] .timeline-dot {
-  border-color: var(--color-night-3);
-}
-
-[data-theme='night'] .timeline-dot[data-now] {
-  box-shadow: 0 0 10px var(--color-dandelion);
 }
 
 .hero-fade {
@@ -887,10 +982,12 @@ html[data-theme='night'].at-footer {
   }
 
   :root,
-  #experience,
-  .timeline-date,
-  .timeline > li[data-lit='true'] .timeline-date {
+  #experience {
     color: #15264a;
+  }
+
+  .cloud {
+    display: none;
   }
 }
 

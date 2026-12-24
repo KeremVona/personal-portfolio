@@ -18,6 +18,8 @@ _Approved via interactive visual mockup on 2026-12-11 (Projects Option A · Clas
 
 ## 2. Experience — Living Scroll-Lit Timeline & Tactile Cards
 
+> **2026-12-24:** the timeline is replaced by `2026-12-24-experience-clouds-design.md`. The "Show N more" motion, the count-up and the card hover remain.
+
 - **Scroll-Lit Luminous Timeline (`Experience.tsx`, `experienceLogic.ts`, `index.css`):**
   - A semantic sibling `.timeline-track` beside `<ol className="timeline">` renders a base rail and a GPU-composited `scaleY` luminous cream/dandelion fill driven by an `IntersectionObserver`-gated `rAF` scroll listener + `ResizeObserver` (so expanding `"Show N more"` keeps the rail length and dot thresholds pixel-exact).
   - Dots and left-column dates light up (`data-lit="true"`) as the scroll line reaches each role; under `prefers-reduced-motion: reduce`, the full rail and all dots render lit statically.

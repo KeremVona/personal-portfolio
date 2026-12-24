@@ -3,12 +3,10 @@ import { EXPERIENCE } from '../../content/experience'
 import type { ExperienceItem } from '../../content/types'
 import {
   formatStatAt,
-  litDots,
   orderRoles,
   parseStatValue,
   placeLabel,
   splitHighlights,
-  timelineProgress,
 } from './experienceLogic'
 
 const role = (
@@ -98,23 +96,6 @@ describe('EXPERIENCE content', () => {
       (item) => item.company === 'Dijital Varlıklar',
     )
     expect(dijital?.stats?.map((s) => s.value)).toEqual(['~2.5M', '13+'])
-  })
-})
-
-describe('timelineProgress and litDots', () => {
-  it('computes clamped 0..1 progress from track bounds and viewport probe', () => {
-    expect(timelineProgress(600, 1000, 500)).toBe(0)
-    expect(timelineProgress(100, 1000, 600)).toBeCloseTo(0.5, 6)
-    expect(timelineProgress(-600, 1000, 600)).toBe(1)
-    expect(timelineProgress(100, 0, 500)).toBe(1)
-  })
-
-  it('lights each dot once the scroll fill reaches its offset', () => {
-    const offsets = [30, 230, 530, 830]
-    expect(litDots(offsets, 30, 800, 0)).toEqual([true, false, false, false])
-    expect(litDots(offsets, 30, 800, 0.25)).toEqual([true, true, false, false])
-    expect(litDots(offsets, 30, 800, 0.7)).toEqual([true, true, true, false])
-    expect(litDots(offsets, 30, 800, 1)).toEqual([true, true, true, true])
   })
 })
 

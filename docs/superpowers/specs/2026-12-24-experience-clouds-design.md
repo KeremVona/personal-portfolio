@@ -25,15 +25,15 @@ Every other section has a picture or an object of its own. Experience was 1,800p
 - **From 768px:** two columns. The card takes about two thirds (at most 700px), and the rest is open sky holding the dates, the place and the numbers. The sides alternate: first card left, second right, and so on. Both sides line up with the content's edges. (Agreed by Kerem picking A; in November he had asked for one straight column.)
 - **Below 768px:** one column. Dates, place and numbers sit above each card.
 - **Cards:** computer cream with ink text (night card at night), as today: company link, title, two bullets, "Show N more", tags. The place moves out of the card into the sky. No line, no dots.
-- **Clouds:** each card sinks slightly into a cloud about 118% of its width. The first (newest) card gets the full cloud with the dandelions; the others get the same cloud without the tall plants, turned around on alternate jobs, with a smaller cloud tucked beside it, so no two neighbours match.
-- **Far clouds:** a few faint ones in the empty part of the sky column. Never behind text; none on phones.
+- **Clouds:** each card sinks slightly into a cloud about 118% of its width. The first (newest) card gets the full cloud with the dandelions; the others get the same cloud without the tall plants, with a smaller cloud in front of it. Turning and moving those two gives each job its own outline.
+- **Far clouds:** one small, faint cloud under the dates where a job has no numbers. Never behind text; none on phones.
 - **Night:** the night versions of the clouds, plus a sparse star field taken from the hero's night sky that fades in from Projects and out into the footer.
 - **The side rail** keeps its lane: from 1280px nothing white passes behind its names.
 - **"Now"** is a dandelion dot with the word, above the current job's dates, with today's slow pulse.
 
 ## 4. Motion
 
-- Each cloud settles a short way down into place as it scrolls into view, and the far clouds drift a little slower than the page. Both are CSS scroll-driven animations (`animation-timeline: view()`): no script. Browsers without them show the finished picture.
+- Each cloud drifts up a short way to meet its card as it scrolls into view (from below, so it never covers the card's text; in the mockup it came from above), and the far clouds drift a little slower than the page. Both are CSS scroll-driven animations (`animation-timeline: view()`): no script. Browsers without them show the finished picture.
 - The cards keep the existing `Reveal`, hover lift and number count-up.
 - Reduced motion: nothing moves.
 

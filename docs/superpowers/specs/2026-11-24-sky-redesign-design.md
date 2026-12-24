@@ -93,6 +93,8 @@ The meadow tokens (`meadow`, `meadow-deep`, `meadow-tint`, `poppy`, `cornflower`
 
 ## 7. Experience: one straight timeline
 
+> **2026-12-24:** replaced by `2026-12-24-experience-clouds-design.md`.
+
 - **One column, newest first:** Ihlas Holding (current) at the top, then by end date. That replaces the featured card and the two-column grid. Ordering by date rather than by "featured" is my call; the `experienceLogic` helpers adapt.
 - **Desktop:**
   - The dates sit in a left column in the monospace font, right-aligned, in cream.

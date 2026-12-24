@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-24_
 
 ## Done
 
@@ -11,6 +11,7 @@ _Last updated: 2026-12-11_
 | About | `specs/2026-11-21-about-design.md`, pond: `specs/2026-11-23-about-pond-design.md` | `plans/2026-11-21-about.md`, `plans/2026-11-23-about-pond.md` | Notes below |
 | Projects | `specs/2026-11-21-projects-design.md` | `plans/2026-11-21-projects.md` | Notes below |
 | Experience | `specs/2026-11-21-experience-design.md` | `plans/2026-11-21-experience.md` | Notes below |
+| Experience: Cloud by cloud | `specs/2026-12-24-experience-clouds-design.md` | `plans/2026-12-24-experience-clouds.md` | Replaces the timeline; notes below |
 | Sky redesign | `specs/2026-11-24-sky-redesign-design.md` | `plans/2026-11-24-sky-redesign.md` | Footer palette everywhere, one sky, Projects windows, Experience timeline |
 | Night mode | `specs/2026-11-25-night-mode-design.md`, transitions & moonlit pond: `specs/2026-12-11-moonlit-pond-and-twilight-transition-design.md` | `plans/2026-11-25-night-mode.md` | Night art for hero and footer, option C in between, TV glow, Moonlit Lantern Koi pond, Dusk/Dawn circular View Transition |
 | Side rail (replaces the top nav) | `specs/2026-12-07-side-rail-design.md` | `plans/2026-12-07-side-rail.md` | Notes below |
@@ -50,6 +51,7 @@ _Last updated: 2026-12-11_
 - The hero's meadow now fades softly into the cream page at its bottom edge.
 
 **Experience notes:**
+- **Since 2026-12-24 (`specs/2026-12-24-experience-clouds-design.md`):** each job rests on its own cloud cut from the hero art, alternating left and right, with the dates, place and numbers in the open sky beside it. The newest job gets the cloud with the dandelions. Night has moonlit clouds and the hero's own stars. The clouds drift up to meet their cards with CSS scroll-driven animations (no script), and sit still where those aren't supported or with reduced motion. Kerem found the timeline "a little maybe simple or common", and picked this from three mockups (the others: a dandelion with drifting seeds, and big company names). The timeline notes below are history.
 - **Since 2026-11-24 (sky redesign):** one straight timeline, newest first, on the deep blue: dates on the left (above each card on phones), a line with a dot per role (dandelion for the current one), computer-cream cards. Dijital Varlıklar keeps its numbers (~2.5M, 13+) inside its card. This replaced layout C (a featured card and a two-column grid).
 - **Living timeline polish (2026-12-11, `specs/2026-12-11-projects-lightbox-and-experience-timeline-design.md`):** scroll-lit luminous vertical rail that lights each dot as you scroll, calm dandelion "Now" beacon pulse, hover card ↔ dot/date connection, smooth CSS Grid expand on "Show N more", and one-time tabular count-up on headline stats.
 - Two highlights per role, with "Show N more" for the rest. A "Now" pill marks the current role.

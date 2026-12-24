@@ -31,27 +31,6 @@ export function orderRoles(items: ExperienceItem[]): ExperienceItem[] {
   )
 }
 
-/** Clamped 0..1 scroll progress of a timeline track relative to a viewport probe line. */
-export function timelineProgress(
-  trackTop: number,
-  trackHeight: number,
-  probeY: number,
-): number {
-  if (trackHeight <= 0) return 1
-  return Math.min(1, Math.max(0, (probeY - trackTop) / trackHeight))
-}
-
-/** Whether each role's dot (at offset `dotOffsets[i]`) has been reached by the scroll fill. */
-export function litDots(
-  dotOffsets: readonly number[],
-  trackStart: number,
-  trackHeight: number,
-  progress: number,
-): boolean[] {
-  const reachedY = trackStart + trackHeight * progress + 2
-  return dotOffsets.map((offset, i) => i === 0 || offset <= reachedY)
-}
-
 export interface ParsedStat {
   prefix: string
   value: number
