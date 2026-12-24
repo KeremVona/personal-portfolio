@@ -53,6 +53,7 @@ export const PROJECTS: ProjectItem[] = [
       'Socket.IO',
       'Prisma',
     ],
+    liveUrl: 'https://encircledmp.com',
     // Screenshots and recordings from the Encircled README (npm run art:encircled).
     media: [
       {
@@ -146,6 +147,7 @@ export const PROJECTS: ProjectItem[] = [
       'GLSL',
     ],
     repoUrl: 'https://github.com/KeremVona/agritech',
+    liveUrl: 'https://sagrim.com',
     // Screenshots and recordings from the AgriTech README (npm run art:agritech).
     media: [
       {
