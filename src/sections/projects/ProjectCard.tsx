@@ -16,7 +16,7 @@ interface ProjectCardProps {
 /**
  * A project, as a classic computer window (.window in index.css). The whole card is clickable through a "stretched" button: the
  * button sits in the h3 (headings can't go inside a button) and its ::after
- * covers the card.
+ * covers the card. "open" sits above it and links to the live site.
  */
 export function ProjectCard({ project, onOpen }: ProjectCardProps) {
   const [held, setHeld] = useState(false)
@@ -85,15 +85,31 @@ export function ProjectCard({ project, onOpen }: ProjectCardProps) {
         )}
         <p className="mt-auto flex justify-between pt-4 font-mono text-xs text-ink-soft">
           <span>{sourceLabel(project)}</span>
-          <span
-            aria-hidden="true"
-            className="inline-flex items-center gap-0.5 font-semibold text-sky-deep"
-          >
-            open
-            <span className="inline-block motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5">
-              ↗
+          {project.liveUrl ? (
+            // Above the stretched button, so it opens the site and not the panel.
+            <a
+              href={project.liveUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="group/open relative z-10 -m-2 inline-flex items-center gap-0.5 p-2 font-semibold text-sky-deep hover:underline"
+            >
+              open
+              <span className="sr-only">
+                {' '}
+                the {project.name} site (opens in a new tab)
+              </span>
+              <span
+                aria-hidden="true"
+                className="inline-block motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover/open:translate-x-0.5 motion-safe:group-hover/open:-translate-y-0.5"
+              >
+                ↗
+              </span>
+            </a>
+          ) : (
+            <span aria-hidden="true" className="font-semibold text-sky-deep">
+              open
             </span>
-          </span>
+          )}
         </p>
       </div>
     </article>
