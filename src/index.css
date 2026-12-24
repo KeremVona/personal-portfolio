@@ -768,10 +768,10 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
 
 @keyframes cloud-drift {
   from {
-    translate: -1rem 2.5rem;
+    translate: -1rem -1rem;
   }
   to {
-    translate: 1rem -1rem;
+    translate: 1rem 2.5rem;
   }
 }
 
@@ -988,6 +988,19 @@ html[data-theme='night'].at-footer {
 
   .cloud {
     display: none;
+  }
+
+  /* No clouds, so no room for them either. */
+  #experience .perch {
+    padding-bottom: 1.5rem;
+  }
+
+  #experience .exp-card {
+    padding-bottom: 1.25rem;
+  }
+
+  #experience .perch-when {
+    margin-top: 0;
   }
 }
 
