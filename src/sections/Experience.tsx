@@ -55,12 +55,6 @@ function Perch({ item, first }: { item: ExperienceItem; first: boolean }) {
         <Cloud art="puff" className="cloud-far" sizes="220px" />
       )}
       <div className="perch-when">
-        {item.end === null && (
-          <p className="mb-2 inline-flex items-center gap-2.5 font-mono text-[13px] font-semibold">
-            <span aria-hidden="true" className="now-dot" />
-            Now
-          </p>
-        )}
         <p
           className={`font-display leading-tight font-semibold tracking-[-0.02em] ${first ? 'text-[1.75rem] lg:text-[2rem]' : 'text-2xl'}`}
         >

@@ -29,7 +29,7 @@ Every other section has a picture or an object of its own. Experience was 1,800p
 - **Far clouds:** one small, faint cloud under the dates where a job has no numbers. Never behind text; none on phones.
 - **Night:** the night versions of the clouds, plus a sparse star field taken from the hero's night sky that fades in from Projects and out into the footer.
 - **The side rail** keeps its lane: from 1280px nothing white passes behind its names.
-- **"Now"** is a dandelion dot with the word, above the current job's dates, with today's slow pulse.
+- **No "Now" label:** the dates already say "Present" (Kerem, 2026-12-24).
 
 ## 4. Motion
 
