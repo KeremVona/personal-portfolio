@@ -41,7 +41,7 @@ The stack: Vite 8 · React 19 · TypeScript 7 (strict) · **Tailwind CSS v4 via 
 | `npm run art:hero`                                            | Regenerate the hero layers (day and night), cloud box and share image (needs `reference/647386481.png` and `hero-dark.png`) |
 | `npm run art:about`                                           | Regenerate the About painting and its pond pieces (needs `reference/671.png`)                                               |
 | `npm run art:footer`                                          | Regenerate the footer sky, day and night (needs the private `reference/674561874.png` and `footer-dark.png`)                |
-| `npm run art:experience`                                      | Regenerate the Experience clouds and stars from the committed hero layers (run it after `art:hero`)                         |
+| `npm run art:experience`                                      | Regenerate the Experience clouds and stars (needs the same two paintings as `art:hero`; run it after that)                  |
 | `npm run art:agritech <dir>`                                  | Regenerate the AgriTech screenshots and clips from the AgriTech repo's `docs/media/readme` folder                           |
 | `npm run art:encircled <dir>`                                 | The same for Encircled, from its repo's `docs/readme` folder                                                                |
 

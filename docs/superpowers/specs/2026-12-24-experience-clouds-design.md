@@ -48,6 +48,14 @@ Every other section has a picture or an object of its own. Experience was 1,800p
 ## 6. My calls
 
 - The flowers go to the first job in the list, whether or not it is still ongoing.
-- The art comes from the committed hero layers, so `npm run art:experience` works without the private `reference/` folder.
-- The hero cut-out's stair-stepped edge is smoothed here; the hero's own cloud is not touched.
+- The clouds come from the private hero paintings (since §7), so `npm run art:experience` needs the `reference/` folder, like the other art scripts. The hero's own cloud is not touched.
 - The scroll-lit line, its script and its tests are deleted.
+
+## 7. The clouds' edges
+
+_Kerem, 2026-12-24: the clouds looked "a little sharp on the edges, like it was cut out". He picked "Real edges" from two fixes shown on the page; the other added a haze, which began to look like a glow at night. A much fainter haze stays possible if he asks._
+
+- The first version smoothed the hero's cut-out into one clean outline and cut its top along a drawn line, about 8px inside the real puffs.
+- Now the edge is the painting's own, curls and wisps included. The day and night paintings line up pixel for pixel, so each pixel is compared with the sky behind it in both. Against the computer the same is done with the computer's colours.
+- Only the tops of the two mounds that the plants and the computer hide are drawn, with a puffy edge.
+- Along the lower rim the colour comes from further inside the cloud, or a purple tint of the old sky stays behind.

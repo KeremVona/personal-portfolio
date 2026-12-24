@@ -553,8 +553,8 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
    text there however long that is. */
 .cloud-main {
   top: calc(100% - var(--card-w) * var(--sink));
-  left: -10%;
-  width: 116%;
+  left: -11.7%;
+  width: 119%;
   scale: var(--turn, 1) 1;
 }
 
@@ -657,7 +657,7 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
   }
 
   .perch:nth-child(even) .cloud-main {
-    left: -6%;
+    left: -7.6%;
   }
 
   /* A far cloud, in the empty sky under the dates. */
@@ -690,7 +690,7 @@ html:has(:is(.project-panel, .media-lightbox)[open]) {
 /* The side rail's names are in the right margin: no white cloud behind them. */
 @media (min-width: 80rem) {
   .perch:nth-child(even) .cloud-main {
-    width: calc(106% + 12px);
+    width: calc(108.8% + 12px);
   }
 
   .perch:nth-child(4n + 2) {

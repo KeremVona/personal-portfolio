@@ -1,7 +1,7 @@
-import bankNightMeta from '../../assets/experience/bank-night.webp?w=420;700;1047&format=webp&quality=78&as=metadata'
-import bankMeta from '../../assets/experience/bank.webp?w=420;700;1047&format=webp&quality=78&as=metadata'
-import flowersNightMeta from '../../assets/experience/flowers-night.webp?w=420;700;1047&format=webp&quality=78&as=metadata'
-import flowersMeta from '../../assets/experience/flowers.webp?w=420;700;1047&format=webp&quality=78&as=metadata'
+import bankNightMeta from '../../assets/experience/bank-night.webp?w=420;700;1075&format=webp&quality=78&as=metadata'
+import bankMeta from '../../assets/experience/bank.webp?w=420;700;1075&format=webp&quality=78&as=metadata'
+import flowersNightMeta from '../../assets/experience/flowers-night.webp?w=420;700;1075&format=webp&quality=78&as=metadata'
+import flowersMeta from '../../assets/experience/flowers.webp?w=420;700;1075&format=webp&quality=78&as=metadata'
 import puffNightMeta from '../../assets/experience/puff-night.webp?w=280;560&format=webp&quality=74&as=metadata'
 import puffMeta from '../../assets/experience/puff.webp?w=280;560&format=webp&quality=74&as=metadata'
 import { ThemedLayers } from '../../components/ThemedLayers'
@@ -12,7 +12,7 @@ const byWidth = (meta: ImagetoolsMetadata | ImagetoolsMetadata[]) =>
   (Array.isArray(meta) ? meta : [meta]).toSorted((a, b) => a.width - b.width)
 
 /**
- * Cut from the hero's cloud by `npm run art:experience`: `flowers` keeps the dandelions,
+ * Cut from the hero paintings by `npm run art:experience`: `flowers` keeps the dandelions,
  * `bank` is the same cloud without the tall plants, and `puff` has no flowers at all.
  */
 const ART = {
