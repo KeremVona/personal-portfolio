@@ -279,6 +279,65 @@
     translate: -50%;
   }
 
+  /* A project's facts, with small window-box bullets (ProjectRow.tsx). */
+  .project-fact {
+    position: relative;
+    padding-left: 1.15rem;
+  }
+
+  .project-fact::before {
+    content: '';
+    position: absolute;
+    top: 0.45em;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--color-sky-deep);
+  }
+
+  /* The small diagram in a front window: boxes joined by arrows, four to a row. */
+  .project-flow {
+    display: flex;
+    padding: 14px 8px 13px;
+    /* a hair smaller on the narrowest phones, so "parser" fits its box */
+    font: 700 clamp(10px, 3.1vw, 11px) / 1.25 var(--font-mono);
+    text-align: center;
+  }
+
+  .project-flow > li {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    padding: 0 7px;
+  }
+
+  .project-flow-box {
+    display: grid;
+    height: 36px;
+    place-items: center;
+    border: 2px solid var(--window-line);
+  }
+
+  .project-flow > li + li::before {
+    content: '';
+    position: absolute;
+    top: 17px;
+    left: -7px;
+    width: 9px;
+    height: 2px;
+    background: var(--window-line);
+  }
+
+  .project-flow > li + li::after {
+    content: '';
+    position: absolute;
+    top: 14px;
+    left: 1px;
+    border: 4px solid transparent;
+    border-right-width: 0;
+    border-left: 6px solid var(--window-line);
+  }
+
   /* Full-screen Classic Mac Window Lightbox (MediaLightbox.tsx).
      Positioned explicitly so Safari/Firefox stay centred during the closing fade. */
   .media-lightbox {
@@ -973,23 +1032,10 @@ html[data-theme='night'].at-footer {
   }
 }
 
-/* Project screenshots crossfade and progress hairline in the slideshow (Slideshow.tsx). */
+/* Project screenshots crossfade in the panel's slideshow (Slideshow.tsx). */
 @media (prefers-reduced-motion: no-preference) {
   .slide {
     transition: opacity 600ms ease;
-  }
-
-  .slide-progress-bar {
-    animation: slide-progress linear forwards;
-  }
-}
-
-@keyframes slide-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }
 

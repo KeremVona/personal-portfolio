@@ -1,98 +1,98 @@
 import { describe, expect, it } from 'vitest'
 import { PROJECTS } from '../../content/projects'
+import { SECTIONS } from '../../content/sections'
+import { variantsFor } from './art'
 import {
   advanceSlide,
   createSlideState,
-  gridClass,
   jumpToSlide,
   markSlideReady,
+  projectForHash,
   projectLinks,
-  sourceLabel,
   stepSlide,
   swipeDirection,
-  visibleTags,
   warmSlides,
 } from './projectLogic'
 
 const REPO = 'https://github.com/example/repo'
 const LIVE = 'https://example.com'
 
-describe('gridClass', () => {
-  it('never has more columns than projects', () => {
-    expect(gridClass(0)).toBe('')
-    expect(gridClass(1)).toBe('md:max-w-xl')
-    expect(gridClass(2)).toBe('md:grid-cols-2')
-  })
-
-  it('caps at three columns on large screens', () => {
-    expect(gridClass(3)).toBe('md:grid-cols-2 lg:grid-cols-3')
-    expect(gridClass(7)).toBe('md:grid-cols-2 lg:grid-cols-3')
-  })
-})
-
-describe('visibleTags', () => {
-  it('shows four tags and counts the rest', () => {
-    expect(visibleTags(['a', 'b', 'c', 'd', 'e', 'f'])).toEqual({
-      shown: ['a', 'b', 'c', 'd'],
-      extra: 2,
-    })
-  })
-
-  it('shows everything when it fits', () => {
-    expect(visibleTags(['a', 'b', 'c', 'd'])).toEqual({
-      shown: ['a', 'b', 'c', 'd'],
-      extra: 0,
-    })
-    expect(visibleTags([])).toEqual({ shown: [], extra: 0 })
-  })
-
-  it('honours a custom limit', () => {
-    expect(visibleTags(['a', 'b', 'c'], 2)).toEqual({
-      shown: ['a', 'b'],
-      extra: 1,
-    })
-  })
-})
-
 describe('projectLinks', () => {
-  it('makes GitHub the primary link', () => {
-    expect(projectLinks({ repoUrl: REPO })).toEqual([
-      { label: 'View on GitHub', href: REPO, primary: true },
+  it('leads with the live site, then the code', () => {
+    expect(projectLinks({ liveUrl: LIVE, repoUrl: REPO })).toEqual([
+      { label: 'Visit the site', href: LIVE, primary: true },
+      { label: 'Code', href: REPO, primary: false },
     ])
-    expect(projectLinks({ repoUrl: REPO, liveUrl: LIVE })).toEqual([
-      { label: 'View on GitHub', href: REPO, primary: true },
-      { label: 'Live site', href: LIVE, primary: false },
+    expect(projectLinks({ liveUrl: LIVE })).toEqual([
+      { label: 'Visit the site', href: LIVE, primary: true },
     ])
   })
 
-  it('promotes the live site when there is no repo', () => {
-    expect(projectLinks({ liveUrl: LIVE })).toEqual([
-      { label: 'Live site', href: LIVE, primary: true },
+  it('makes the code the main link when there is no site', () => {
+    expect(projectLinks({ repoUrl: REPO })).toEqual([
+      { label: 'Code', href: REPO, primary: true },
     ])
     expect(projectLinks({})).toEqual([])
   })
 })
 
-describe('sourceLabel', () => {
-  it('derives open or closed source from the repo link', () => {
-    expect(sourceLabel({ repoUrl: REPO })).toBe('Open source')
-    expect(sourceLabel({})).toBe('Closed source')
+describe('projectForHash', () => {
+  const projects = [{ slug: 'encircled' }, { slug: 'agritech' }]
+
+  it('finds the project an address points at', () => {
+    expect(projectForHash('#agritech', projects)).toBe(projects[1])
+    expect(projectForHash('#agri%74ech', projects)).toBe(projects[1])
+  })
+
+  it('ignores every other address', () => {
+    for (const hash of [
+      '',
+      '#',
+      '#projects',
+      '#nonsense',
+      '#100%',
+      '#Agritech',
+    ])
+      expect(projectForHash(hash, projects)).toBeUndefined()
+  })
+})
+
+describe('variantsFor', () => {
+  const day = [{ src: 'day.webp', width: 10, height: 10 }]
+  const night = [{ src: 'night.webp', width: 10, height: 10 }]
+
+  it('uses the night picture at night, when there is one', () => {
+    expect(variantsFor({ variants: day, night, alt: '' }, 'night')).toBe(night)
+    expect(variantsFor({ variants: day, night, alt: '' }, 'day')).toBe(day)
+    expect(variantsFor({ variants: day, alt: '' }, 'night')).toBe(day)
   })
 })
 
 describe('PROJECTS content', () => {
-  it('has unique slugs and leads with HOI4', () => {
-    const slugs = PROJECTS.map((project) => project.slug)
-    expect(new Set(slugs).size).toBe(slugs.length)
-    expect(slugs[0]).toBe('encircled')
+  it('leads with Encircled, and no slug clashes with a section or another project', () => {
+    const ids = [
+      ...PROJECTS.map((project) => project.slug),
+      ...SECTIONS.map((section) => section.id),
+    ]
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids[0]).toBe('encircled')
   })
 
-  it('gives every project its card and panel text', () => {
+  it('gives every project what its row and panel show', () => {
     for (const project of PROJECTS) {
+      expect(project.role).not.toBe('')
       expect(project.summary).not.toBe('')
+      expect(project.facts).toHaveLength(3)
       expect(project.description).not.toBe('')
       expect(project.highlights.length).toBeGreaterThan(0)
+      expect(project.media.length).toBeGreaterThan(0)
     }
+  })
+
+  it('says AgriTech was built by a team', () => {
+    const agritech = PROJECTS.find((project) => project.slug === 'agritech')
+    expect(agritech?.role).toContain('Team of three')
+    expect(agritech?.description).toContain('teammate')
   })
 })
 

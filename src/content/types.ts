@@ -40,9 +40,18 @@ export interface ExperienceItem {
   stats?: { value: string; label: string }[]
 }
 
-export type ProjectMedia =
-  | { kind: 'image'; variants: ImagetoolsMetadata[]; alt: string }
-  | { kind: 'video'; src: string; poster: string; alt: string }
+/** A 16:10 screenshot. */
+export interface ProjectImage {
+  variants: ImagetoolsMetadata[]
+  /** The same view in the project's dark theme, shown in night mode. */
+  night?: ImagetoolsMetadata[]
+  alt: string
+}
+
+/** What the smaller window in front shows. */
+export type ProjectFront =
+  | { kind: 'image'; title: string; image: ProjectImage }
+  | { kind: 'flow'; title: string; steps: { label: string; note: string }[] }
 
 /** A short looping screen recording, shown uncropped with a pause button. */
 export interface ProjectClip {
@@ -58,19 +67,26 @@ export interface ProjectClip {
 }
 
 export interface ProjectItem {
+  /** Also the window's title and the address of its panel ("#agritech"). */
   slug: string
   name: string
-  /** One line on the card. */
+  /** Alone or in a team, Kerem's part, and its state. */
+  role: string
+  /** One or two sentences on the page. */
   summary: string
+  /** Three things worth knowing without a click; `lead` is bold. */
+  facts: { lead: string; text: string }[]
   /** The panel's longer paragraph. */
   description: string
   highlights: string[]
+  /** Most telling first: the page shows the first five. */
   stack: string[]
-  /** Set for open-source projects; its absence means closed source. */
+  /** Set when the code is public. */
   repoUrl?: string
   liveUrl?: string
-  /** Empty until screenshots exist; the first image is the card cover. */
-  media: ProjectMedia[]
+  /** The first one is the main window's picture. */
+  media: ProjectImage[]
+  front: ProjectFront
   /** Screen recordings, shown in the panel under the screenshots. */
   clips?: ProjectClip[]
 }

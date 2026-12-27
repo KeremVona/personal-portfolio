@@ -1,21 +1,19 @@
 import { useRef } from 'react'
-import { Reveal } from '../components/Reveal'
 import { Section } from '../components/Section'
 import { SectionHeading } from '../components/SectionHeading'
 import { PROJECTS } from '../content/projects'
 import { sectionLabel } from '../content/sections'
-import type { ProjectItem } from '../content/types'
-import { ProjectCard } from './projects/ProjectCard'
 import { ProjectPanel, type ProjectPanelHandle } from './projects/ProjectPanel'
-import { gridClass } from './projects/projectLogic'
+import { ProjectRow } from './projects/ProjectRow'
+import { useProjectAddress } from './projects/useProjectAddress'
 
 /**
- * Projects: a card grid; each card opens the project's panel.
- * See docs/superpowers/specs/2026-11-21-projects-design.md.
+ * Projects: a row of overlapping windows and a short story per project; the full story
+ * opens in a panel. See docs/superpowers/specs/2026-12-27-projects-open-windows-design.md.
  */
 export function Projects() {
   const panelRef = useRef<ProjectPanelHandle>(null)
-  const openProject = (project: ProjectItem) => panelRef.current?.open(project)
+  const { openProject, onPanelClosed } = useProjectAddress(panelRef)
 
   return (
     <Section
@@ -29,16 +27,18 @@ export function Projects() {
         />
       }
     >
-      <ul className={`grid gap-7 ${gridClass(PROJECTS.length)}`}>
+      <ul className="space-y-18 pt-3 lg:space-y-24 lg:pt-5">
         {PROJECTS.map((project, index) => (
           <li key={project.slug}>
-            <Reveal delay={index * 0.08} className="h-full">
-              <ProjectCard project={project} onOpen={openProject} />
-            </Reveal>
+            <ProjectRow
+              project={project}
+              flipped={index % 2 === 1}
+              onOpen={openProject}
+            />
           </li>
         ))}
       </ul>
-      <ProjectPanel ref={panelRef} />
+      <ProjectPanel ref={panelRef} onClosed={onPanelClosed} />
     </Section>
   )
 }

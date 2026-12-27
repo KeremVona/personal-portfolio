@@ -2,23 +2,18 @@ import { Maximize2, Pause, Play, X } from 'lucide-react'
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { TAG_LABEL } from '../../components/labelStyle'
-import type {
-  ProjectClip,
-  ProjectItem,
-  ProjectMedia,
-} from '../../content/types'
-import { largest, srcSet } from './art'
+import type { ProjectClip, ProjectItem } from '../../content/types'
 import {
   MediaLightbox,
   type LightboxTarget,
   type MediaLightboxHandle,
 } from './MediaLightbox'
-import { MediaPlaceholder } from './MediaPlaceholder'
-import { projectLinks } from './projectLogic'
+import { ProjectLinks } from './ProjectLinks'
 import { MEDIA_BUTTON, Slideshow, type SlideshowHandle } from './Slideshow'
 
 export interface ProjectPanelHandle {
   open: (project: ProjectItem) => void
+  close: () => void
 }
 
 const LABEL =
@@ -28,9 +23,15 @@ const MEDIA_SIZES = '(min-width: 768px) 460px, 100vw'
 /**
  * One native <dialog> for every project: a side panel on wide screens, a bottom
  * sheet on phones (styles in index.css). showModal() gives the focus trap, Escape
- * and focus return to the card that opened it.
+ * and focus return to the button that opened it.
  */
-export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
+export function ProjectPanel({
+  ref,
+  onClosed,
+}: {
+  ref: Ref<ProjectPanelHandle>
+  onClosed: () => void
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const lightboxRef = useRef<MediaLightboxHandle>(null)
   const slideshowRef = useRef<SlideshowHandle>(null)
@@ -43,7 +44,11 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
     project: ProjectItem
     id: number
   } | null>(null)
-  const [lightboxOpen, setLightboxOpen] = useState(false)
+
+  const close = () => {
+    lightboxRef.current?.close()
+    dialogRef.current?.close()
+  }
 
   useImperativeHandle(
     ref,
@@ -58,14 +63,10 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
         if (!dialog.open) dialog.showModal()
         dialog.scrollTop = 0
       },
+      close,
     }),
     [],
   )
-
-  const close = () => {
-    lightboxRef.current?.close()
-    dialogRef.current?.close()
-  }
 
   return (
     <>
@@ -86,7 +87,10 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
           pressedOnBackdrop.current = false
           if (wasBackdrop && event.target === event.currentTarget) close()
         }}
-        onClose={() => lightboxRef.current?.close()}
+        onClose={() => {
+          lightboxRef.current?.close()
+          onClosed()
+        }}
       >
         {session && (
           <PanelContent
@@ -94,7 +98,6 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
             project={session.project}
             onClose={close}
             slideshowRef={slideshowRef}
-            lightboxOpen={lightboxOpen}
             onOpenLightbox={(target) => lightboxRef.current?.open(target)}
           />
         )}
@@ -102,7 +105,6 @@ export function ProjectPanel({ ref }: { ref: Ref<ProjectPanelHandle> }) {
       <MediaLightbox
         ref={lightboxRef}
         onSlideSync={(index) => slideshowRef.current?.goTo(index)}
-        onOpenChange={setLightboxOpen}
       />
     </>
   )
@@ -112,17 +114,13 @@ function PanelContent({
   project,
   onClose,
   slideshowRef,
-  lightboxOpen,
   onOpenLightbox,
 }: {
   project: ProjectItem
   onClose: () => void
   slideshowRef: Ref<SlideshowHandle>
-  lightboxOpen: boolean
   onOpenLightbox: (target: LightboxTarget) => void
 }) {
-  const links = projectLinks(project)
-
   return (
     <div className="flex min-h-full flex-col">
       {/* Sticky, so the close box stays in reach after scrolling a long phone sheet. */}
@@ -148,20 +146,55 @@ function PanelContent({
         >
           {project.name}
         </h2>
+        <p className="mt-2 font-mono text-[12.5px] leading-normal font-bold">
+          {project.role}
+        </p>
         <p className="mt-3 leading-relaxed text-ink-soft">
           {project.description}
         </p>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <ProjectLinks project={project} />
+          {!project.repoUrl && (
+            <span className="text-sm text-ink-soft">Closed source</span>
+          )}
+        </div>
 
-        <Gallery
-          project={project}
-          slideshowRef={slideshowRef}
-          lightboxOpen={lightboxOpen}
-          onOpenLightbox={onOpenLightbox}
+        <h3 className={`mt-8 ${LABEL}`}>What I built</h3>
+        <ul className="mt-2.5 list-disc space-y-2 pl-5 text-[0.9rem] leading-relaxed text-ink-soft marker:text-sky">
+          {project.highlights.map((highlight) => (
+            <li key={highlight}>{highlight}</li>
+          ))}
+        </ul>
+
+        <h3 className={`mt-7 ${LABEL}`}>Built with</h3>
+        <ul className="mt-2.5 flex flex-wrap gap-1.5">
+          {project.stack.map((tag) => (
+            <li key={tag} className={TAG_LABEL}>
+              {tag}
+            </li>
+          ))}
+        </ul>
+
+        <h3 className={`mt-7 ${LABEL}`}>Screenshots</h3>
+        <Slideshow
+          ref={slideshowRef}
+          slides={project.media}
+          label={`${project.name} screenshots`}
+          sizes={MEDIA_SIZES}
+          onExpand={(index) =>
+            onOpenLightbox({
+              kind: 'slides',
+              slug: project.slug,
+              slides: project.media,
+              index,
+            })
+          }
+          className="mt-3"
         />
 
-        {project.clips && project.clips.length > 0 && (
+        {project.clips && (
           <>
-            <h3 className={`mt-7 ${LABEL}`}>In action</h3>
+            <h3 className={`mt-6 ${LABEL}`}>In action</h3>
             <div className="mt-3 space-y-5">
               {project.clips.map((clip) => (
                 <Clip
@@ -181,151 +214,8 @@ function PanelContent({
             </div>
           </>
         )}
-
-        <h3 className={`mt-7 ${LABEL}`}>What I built</h3>
-        <ul className="mt-2.5 list-disc space-y-2 pl-5 text-[0.9rem] leading-relaxed text-ink-soft marker:text-sky">
-          {project.highlights.map((highlight) => (
-            <li key={highlight}>{highlight}</li>
-          ))}
-        </ul>
-
-        {project.stack.length > 0 && (
-          <>
-            <h3 className={`mt-7 ${LABEL}`}>Built with</h3>
-            <ul className="mt-2.5 flex flex-wrap gap-1.5">
-              {project.stack.map((tag) => (
-                <li key={tag} className={TAG_LABEL}>
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        <div className="mt-7 flex flex-wrap items-center gap-3">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              target="_blank"
-              rel="noreferrer"
-              className={
-                link.primary
-                  ? 'bg-ink px-5 py-2.5 text-sm font-medium text-cream transition-colors duration-150 hover:bg-ink-soft night:text-night-window'
-                  : 'border-2 border-(--window-line) px-5 py-2.5 text-sm font-medium text-ink transition-colors duration-150 hover:bg-white/70 night:hover:bg-cream/10'
-              }
-            >
-              {link.label}
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          ))}
-          {!project.repoUrl && (
-            <span className="text-sm text-ink-soft">Closed source</span>
-          )}
-        </div>
       </div>
     </div>
-  )
-}
-
-function Gallery({
-  project,
-  slideshowRef,
-  lightboxOpen,
-  onOpenLightbox,
-}: {
-  project: ProjectItem
-  slideshowRef: Ref<SlideshowHandle>
-  lightboxOpen: boolean
-  onOpenLightbox: (target: LightboxTarget) => void
-}) {
-  const [index, setIndex] = useState(0)
-  const { media } = project
-  const current = media[index]
-  const images = media.filter((item) => item.kind === 'image')
-
-  // Only screenshots cycle; a video would be cut off mid-play.
-  if (images.length > 1 && images.length === media.length)
-    return (
-      <Slideshow
-        ref={slideshowRef}
-        slides={images}
-        label={`${project.name} screenshots`}
-        sizes={MEDIA_SIZES}
-        held={lightboxOpen}
-        showFilmstrip
-        onExpand={(activeIndex) =>
-          onOpenLightbox({
-            kind: 'slides',
-            slug: project.slug,
-            slides: images,
-            index: activeIndex,
-          })
-        }
-        className="mt-6"
-      />
-    )
-
-  return (
-    <div className="mt-6">
-      {current ? (
-        <MediaItem item={current} />
-      ) : (
-        <MediaPlaceholder className="aspect-video border-2 border-(--window-line)" />
-      )}
-      {media.length > 1 && (
-        <div className="mt-2 grid grid-cols-4 gap-2">
-          {media.map((item, i) => (
-            <button
-              key={item.kind === 'image' ? item.variants[0].src : item.src}
-              type="button"
-              aria-label={`Show ${item.alt}`}
-              aria-pressed={i === index}
-              onClick={() => setIndex(i)}
-              className="cursor-pointer overflow-hidden ring-sky-deep ring-offset-2 ring-offset-paper aria-pressed:ring-2"
-            >
-              <img
-                src={item.kind === 'image' ? item.variants[0].src : item.poster}
-                alt=""
-                loading="lazy"
-                className="aspect-[4/3] w-full object-cover"
-              />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function MediaItem({ item }: { item: ProjectMedia }) {
-  if (item.kind === 'video') {
-    return (
-      <video
-        controls
-        muted
-        preload="none"
-        poster={item.poster}
-        aria-label={item.alt}
-        className="aspect-video w-full border-2 border-(--window-line) bg-ink"
-      >
-        <source src={item.src} type="video/mp4" />
-      </video>
-    )
-  }
-  const big = largest(item.variants)
-  return (
-    <img
-      src={big.src}
-      srcSet={srcSet(item.variants)}
-      sizes={MEDIA_SIZES}
-      width={big.width}
-      height={big.height}
-      alt={item.alt}
-      loading="lazy"
-      decoding="async"
-      className="aspect-video w-full border-2 border-(--window-line) object-cover"
-    />
   )
 }
 

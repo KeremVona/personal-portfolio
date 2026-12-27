@@ -1,18 +1,17 @@
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react'
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import type { ProjectClip, ProjectMedia } from '../../content/types'
-import { largest, srcSet } from './art'
+import type { ProjectClip, ProjectImage } from '../../content/types'
+import { useTheme } from '../../theme/useTheme'
+import { largest, srcSet, variantsFor } from './art'
 import { stepSlide, swipeDirection } from './projectLogic'
 import { MEDIA_BUTTON } from './Slideshow'
-
-type ImageMedia = Extract<ProjectMedia, { kind: 'image' }>
 
 export type LightboxTarget =
   | {
       kind: 'slides'
       slug: string
-      slides: ImageMedia[]
+      slides: ProjectImage[]
       index: number
     }
   | {
@@ -30,7 +29,6 @@ export interface MediaLightboxHandle {
 interface MediaLightboxProps {
   ref: Ref<MediaLightboxHandle>
   onSlideSync?: (index: number) => void
-  onOpenChange?: (open: boolean) => void
 }
 
 /**
@@ -39,11 +37,8 @@ interface MediaLightboxProps {
  * stepping, touch horizontal swipe, and focus return natively.
  * See docs/superpowers/specs/2026-12-11-projects-lightbox-and-experience-timeline-design.md.
  */
-export function MediaLightbox({
-  ref,
-  onSlideSync,
-  onOpenChange,
-}: MediaLightboxProps) {
+export function MediaLightbox({ ref, onSlideSync }: MediaLightboxProps) {
+  const { theme } = useTheme()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const pressedOnBackdrop = useRef(false)
   const swipeStart = useRef<{ x: number; y: number; id: number } | null>(null)
@@ -59,14 +54,13 @@ export function MediaLightbox({
         targetRef.current = next
         flushSync(() => setTarget(next))
         if (!dialog.open) dialog.showModal()
-        onOpenChange?.(true)
       },
       close() {
         const dialog = dialogRef.current
         if (dialog?.open) dialog.close()
       },
     }),
-    [onOpenChange],
+    [],
   )
 
   const close = () => dialogRef.current?.close()
@@ -109,7 +103,6 @@ export function MediaLightbox({
       }
       onClose={() => {
         swipeStart.current = null
-        onOpenChange?.(false)
       }}
       onPointerDown={(event) => {
         pressedOnBackdrop.current = event.target === event.currentTarget
@@ -167,7 +160,8 @@ export function MediaLightbox({
             (() => {
               const slide = target.slides[target.index]
               if (!slide) return null
-              const big = largest(slide.variants)
+              const variants = variantsFor(slide, theme)
+              const big = largest(variants)
               return (
                 <>
                   <div
@@ -187,7 +181,7 @@ export function MediaLightbox({
                     <img
                       key={big.src}
                       src={big.src}
-                      srcSet={srcSet(slide.variants)}
+                      srcSet={srcSet(variants)}
                       sizes="92vw"
                       width={big.width}
                       height={big.height}
