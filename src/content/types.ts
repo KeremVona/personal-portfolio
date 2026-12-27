@@ -40,7 +40,7 @@ export interface ExperienceItem {
   stats?: { value: string; label: string }[]
 }
 
-/** A 16:10 screenshot. */
+/** A screenshot: 16:10, except in the small front window, which takes any shape. */
 export interface ProjectImage {
   variants: ImagetoolsMetadata[]
   /** The same view in the project's dark theme, shown in night mode. */

@@ -30,25 +30,25 @@
 
 ### Task 1: Pictures
 **Files:** `scripts/prepare-project-media.mjs`, `package.json`, `src/assets/projects/*`
-- [ ] Read raw files from `reference/projects/{encircled,agritech}`; one command, `art:projects`, optional project name.
-- [ ] Encircled stills by day and `-night`: `match, war, lobbies, room, player, cup` as they are; `desktop` (two app windows) and `phones` (three) on a backdrop. Clips `match`, `lobby` copied, plus a still of the last frame.
-- [ ] AgriTech: add `field`; remove `hero` and `map`; the other files must come out unchanged.
+- [x] Read raw files from `reference/projects/{encircled,agritech}`; one command, `art:projects`, optional project name.
+- [x] Encircled stills by day and `-night`: `match, war, lobbies, room, player, cup` as they are; `desktop` (two app windows) and `phones` (three) on a backdrop. Clips `match`, `lobby` copied, plus a still of the last frame.
+- [x] AgriTech: add `field`; remove `hero` and `map`; the other files must come out unchanged.
 
 ### Task 2: Content and logic
 **Files:** `src/content/types.ts`, `src/content/projects.ts`, `src/sections/projects/projectLogic.ts` + test, `src/sections/projects/art.ts`
 **Produces:** `ProjectImage { variants, night?, alt }`; `ProjectItem` with `role: string`, `facts: { lead: string; text: string }[]`, `front: { kind: 'flow'; title; steps: { label; note }[] } | { kind: 'image'; title; image: ProjectImage }`, `media: ProjectImage[]`; `variantsFor(image, theme)`; `projectLinks(project)` → "Visit the site" (primary) then "Code"; `projectForHash(hash, projects): ProjectItem | undefined`.
-- [ ] Tests first: links in both orders of presence; hash lookup (`#agritech`, encoded, unknown, malformed, empty); content rules (three facts, a role, a first picture, slugs unique and different from the section ids); `variantsFor` falls back to day.
-- [ ] Delete `gridClass`, `visibleTags`, `sourceLabel` and their tests.
+- [x] Tests first: links in both orders of presence; hash lookup (`#agritech`, encoded, unknown, malformed, empty); content rules (three facts, a role, a first picture, slugs unique and different from the section ids); `variantsFor` falls back to day.
+- [x] Delete `gridClass`, `visibleTags`, `sourceLabel` and their tests.
 
 ### Task 3: The section
 **Files:** create `ProjectRow.tsx` (with the small flow diagram), `ProjectPicture.tsx`, `ProjectLinks.tsx`, `useProjectAddress.ts`; modify `Projects.tsx`; delete `ProjectCard.tsx`, `MediaPlaceholder.tsx`
-- [ ] Build the row as in the spec §3, the address hook as in §4.
+- [x] Build the row as in the spec §3, the address hook as in §4.
 
 ### Task 4: The panel
 **Files:** `ProjectPanel.tsx`, `Slideshow.tsx`, `MediaLightbox.tsx`, `src/index.css`
-- [ ] New order; manual slideshow with night pictures; drop timers, progress bar, video and placeholder code.
+- [x] New order; manual slideshow with night pictures; drop timers, progress bar, video and placeholder code.
 
 ### Task 5: Checks, docs, review, merge
-- [ ] Headless Chrome: 320–2560px, day and night: no sideways scroll, contrast on pixels, rail lane, layout shift, picture requests; address and focus paths from Review Focus.
-- [ ] `CLAUDE.md`, `docs/PROGRESS.md`, `README.md`, notes on the replaced specs.
-- [ ] Sonnet review, fixes, merge to `main`. Push only if Kerem asks.
+- [x] Headless Chrome: 320–2560px, day and night: no sideways scroll, contrast on pixels, rail lane, layout shift, picture requests; address and focus paths from Review Focus.
+- [x] `CLAUDE.md`, `docs/PROGRESS.md`, `README.md`, notes on the replaced specs.
+- [x] Sonnet review, fixes, merge to `main`. Push only if Kerem asks.

@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { Reveal } from '../../components/Reveal'
 import type { ProjectFront, ProjectItem } from '../../content/types'
 import { ProjectLinks } from './ProjectLinks'
@@ -20,7 +19,6 @@ interface ProjectRowProps {
  * See docs/superpowers/specs/2026-12-27-projects-open-windows-design.md.
  */
 export function ProjectRow({ project, flipped, onOpen }: ProjectRowProps) {
-  const openRef = useRef<HTMLButtonElement>(null)
   const titleId = `${project.slug}-title`
 
   return (
@@ -60,7 +58,6 @@ export function ProjectRow({ project, flipped, onOpen }: ProjectRowProps) {
         <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2.5">
           <ProjectLinks project={project} />
           <button
-            ref={openRef}
             type="button"
             aria-haspopup="dialog"
             onClick={() => onOpen(project)}
@@ -84,10 +81,7 @@ export function ProjectRow({ project, flipped, onOpen }: ProjectRowProps) {
               type="button"
               tabIndex={-1}
               aria-hidden="true"
-              onClick={() => {
-                openRef.current?.focus({ preventScroll: true })
-                onOpen(project)
-              }}
+              onClick={() => onOpen(project)}
               className="absolute inset-0 cursor-pointer"
             />
           </div>

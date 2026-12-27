@@ -36,7 +36,7 @@ _Kerem picked option A ("Open windows") on 2026-12-27 from three mockups on the 
 Order: name, role line, longer description, links, **What I built**, Built with, Screenshots, In action.
 
 - The screenshot slideshow no longer moves on its own; the arrows, thumbnails and full-size view stay.
-- **Its own address:** opening a project sets `#encircled` or `#agritech`. That link opens the project directly, Back closes the panel, and closing it restores the address.
+- **Its own address:** opening a project sets `#encircled` or `#agritech`. That link opens the project directly, Back closes the panel, and closing it takes the address off again, with the visitor's place and focus kept. (Opening first clears a section hash like `#projects` from the address, because going back to one makes the browser jump to that section.)
 
 ## 5. Pictures
 

@@ -56,6 +56,8 @@ export function ProjectPanel({
       open(next) {
         const dialog = dialogRef.current
         if (!dialog) return
+        // Still showing the last project's picture if the address was edited by hand.
+        lightboxRef.current?.close()
         // Render the new project before the dialog appears, so it never shows the old one.
         flushSync(() =>
           setSession((prev) => ({ project: next, id: (prev?.id ?? 0) + 1 })),
