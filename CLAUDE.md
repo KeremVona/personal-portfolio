@@ -2,13 +2,13 @@
 
 A single-page portfolio for Kerem, a final-year Software Engineering student (graduating June 2027) aiming for **full-stack web roles**.
 
-**Look:** the page lives in the footer's world (`docs/superpowers/specs/2026-11-24-sky-redesign-design.md`). The hero is Kerem's old computer on a floating cloud in a deep sky (`2026-11-24-sky-hero-design.md`); the cloud shies away from a nearby cursor. Below it the page is one sky that deepens from cream to the footer's deep blue, where a hilltop computer sits. Projects are classic '80s computer windows; in Experience each job rests on its own cloud (`2026-12-24-experience-clouds-design.md`), on the way down from the hero's cloud to the footer's hill. Colours come from the footer picture. **Night mode** (`2026-11-25-night-mode-design.md`): the same world at night from Kerem's night art, following the device by default with a sun/moon button; the TV glows. **Navigation** is a side rail (`2026-12-07-side-rail-design.md`): a soft thread on the right with a dot per section, a dandelion seed drifting down it as you scroll, and the section names beside it (the current one big); under 1280px a section pill at the bottom instead. It replaced the top nav.
+**Look:** the page lives in the footer's world (`docs/superpowers/specs/2026-11-24-sky-redesign-design.md`). The hero is Kerem's old computer on a floating cloud in a deep sky (`2026-11-24-sky-hero-design.md`); the cloud shies away from a nearby cursor. Below it the page is one sky that deepens from cream to the footer's deep blue, where a hilltop computer sits. Each project is a story on the open sky beside two overlapping windows from the old computer's desktop (`2026-12-27-projects-open-windows-design.md`); in Experience each job rests on its own cloud (`2026-12-24-experience-clouds-design.md`), on the way down from the hero's cloud to the footer's hill. Colours come from the footer picture. **Night mode** (`2026-11-25-night-mode-design.md`): the same world at night from Kerem's night art, following the device by default with a sun/moon button; the TV glows. **Navigation** is a side rail (`2026-12-07-side-rail-design.md`): a soft thread on the right with a dot per section, a dandelion seed drifting down it as you scroll, and the section names beside it (the current one big); under 1280px a section pill at the bottom instead. It replaced the top nav.
 
 **Read these before doing anything:**
 
 1. `docs/PROGRESS.md`: what's done, what's next, and the open/deferred items.
 2. `docs/superpowers/specs/2026-11-20-portfolio-foundation-design.md`: the binding foundation (goals, stack, tokens, quality bar, hosting).
-3. `docs/superpowers/specs/2026-11-21-hero-design.md` (its background and motion are replaced by `2026-11-22-hero-still-design.md`, then by `2026-11-24-sky-hero-design.md`), `2026-11-21-about-design.md`, `2026-11-21-projects-design.md`, `2026-11-21-experience-design.md` and `2026-11-21-footer-design.md` (its look is replaced by `2026-11-22-footer-sky-design.md`): the hero, nav, About, Projects, Experience and footer designs (built). The colours and the Projects and Experience look are replaced by `2026-11-24-sky-redesign-design.md`, and Experience's again by `2026-12-24-experience-clouds-design.md`.
+3. `docs/superpowers/specs/2026-11-21-hero-design.md` (its background and motion are replaced by `2026-11-22-hero-still-design.md`, then by `2026-11-24-sky-hero-design.md`), `2026-11-21-about-design.md`, `2026-11-21-projects-design.md`, `2026-11-21-experience-design.md` and `2026-11-21-footer-design.md` (its look is replaced by `2026-11-22-footer-sky-design.md`): the hero, nav, About, Projects, Experience and footer designs (built). The colours and the Projects and Experience look are replaced by `2026-11-24-sky-redesign-design.md`, and again by `2026-12-27-projects-open-windows-design.md` (Projects) and `2026-12-24-experience-clouds-design.md` (Experience).
 4. Any newer spec in `docs/superpowers/specs/`. Each section gets its own spec before it is built.
 
 ## How we work (Kerem's preferences)
@@ -42,8 +42,7 @@ The stack: Vite 8 · React 19 · TypeScript 7 (strict) · **Tailwind CSS v4 via 
 | `npm run art:about`                                           | Regenerate the About painting and its pond pieces (needs `reference/671.png`)                                               |
 | `npm run art:footer`                                          | Regenerate the footer sky, day and night (needs the private `reference/674561874.png` and `footer-dark.png`)                |
 | `npm run art:experience`                                      | Regenerate the Experience clouds and stars (needs the same two paintings as `art:hero`; run it after that)                  |
-| `npm run art:agritech <dir>`                                  | Regenerate the AgriTech screenshots and clips from the AgriTech repo's `docs/media/readme` folder                           |
-| `npm run art:encircled <dir>`                                 | The same for Encircled, from its repo's `docs/readme` folder                                                                |
+| `npm run art:projects`                                        | Regenerate both projects' pictures and clips (needs the private `reference/projects/`)                                      |
 
 **The gate before every commit:** `npm test && npm run typecheck && npm run lint && npm run format:check && npm run build`
 
@@ -57,7 +56,7 @@ src/components/         rail/ (SideRail: thread, seed, names, buttons, phone pil
 src/hooks/              useInitialHashScroll
 src/sections/Hero.tsx   Hero copy and layout; hero/ holds cloudLogic.ts (pure, tested: placement, shy target, spring), useCloudPlacement, useShyCloud, heroArt.ts
 src/sections/about/     PondLayer (loads the pond lazily over the painting); pond/swim.ts (pure, tested), pond/renderer.ts (WebGL1), pond/LivePond.tsx
-src/sections/projects/  projectLogic.ts (pure, tested), ProjectCard (a .window), ProjectPanel (native <dialog>; CSS in index.css), art.ts
+src/sections/projects/  projectLogic.ts (pure, tested), ProjectRow (story + two .windows), ProjectPicture (day/night), ProjectLinks, useProjectAddress (/#slug opens the panel, Back closes it), ProjectPanel (native <dialog>; CSS in index.css), Slideshow, MediaLightbox, art.ts
 src/sections/experience/ experienceLogic.ts (pure, tested; newest first), ExperienceCard, Cloud (one themed cloud layer), StatValue (the count-up); layout in Experience.tsx
 src/sections/footer/    footerLogic.ts (pure, tested), CopyEmailButton, PrismLayer (lazy WebGL1 press-and-hold prism over the computer: prismLogic.ts pure + tested, prismRenderer.ts, LivePrism.tsx); Footer.tsx is the contact section over the hilltop-computer sky (geometry: .sky-footer in index.css)
 src/assets/hero/        Committed sky background (+ portrait crop), the cloud layer and its box (made by scripts/prepare-hero-art.mjs)

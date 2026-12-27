@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-27_
 
 ## Done
 
@@ -10,6 +10,7 @@ _Last updated: 2026-12-24_
 | Hero and nav | `specs/2026-11-21-hero-design.md` | `plans/2026-11-21-hero.md` | Notes below |
 | About | `specs/2026-11-21-about-design.md`, pond: `specs/2026-11-23-about-pond-design.md` | `plans/2026-11-21-about.md`, `plans/2026-11-23-about-pond.md` | Notes below |
 | Projects | `specs/2026-11-21-projects-design.md` | `plans/2026-11-21-projects.md` | Notes below |
+| Projects: Open windows | `specs/2026-12-27-projects-open-windows-design.md` | `plans/2026-12-27-projects-open-windows.md` | Replaces the card grid; notes below |
 | Experience | `specs/2026-11-21-experience-design.md` | `plans/2026-11-21-experience.md` | Notes below |
 | Experience: Cloud by cloud | `specs/2026-12-24-experience-clouds-design.md` | `plans/2026-12-24-experience-clouds.md` | Replaces the timeline; notes below |
 | Sky redesign | `specs/2026-11-24-sky-redesign-design.md` | `plans/2026-11-24-sky-redesign.md` | Footer palette everywhere, one sky, Projects windows, Experience timeline |
@@ -44,10 +45,16 @@ _Last updated: 2026-12-24_
 - Deep links like `/#projects` now scroll to their section.
 
 **Projects notes:**
+- **Since 2026-12-27 (`specs/2026-12-27-projects-open-windows-design.md`):** each project is a row: its story on the open sky (role, what it does, three proof points, stack, links) beside two overlapping windows, the sides swapping from row to row. Kerem picked this from three mockups after asking whether the section works for people who hire (the others: one wide window per project, and a tidier version of the old cards).
+  - **Links in the open:** "Visit the site" and "Code" sit on the page itself. "How it's built", or the main picture, opens the panel.
+  - **Every panel has an address:** `/#encircled` and `/#agritech` open it directly, and Back closes it (`useProjectAddress.ts`).
+  - **Day and night pictures of Encircled**, retaken after its redesign from demo data in a throwaway copy of the local database. The people, matches and chat in them are made up.
+  - **AgriTech credit:** the front end and most of the ML are Kerem's; a teammate wrote most of the .NET API, and the text says so.
+  - The panel leads with role, links and "What I built"; its slideshow no longer moves by itself.
+  - The notes below on cards, their slideshow and the "open ↗" nudge are history.
 - A card grid (up to three columns, never more columns than projects). Each card opens a native `<dialog>`: a side panel on desktop, a bottom sheet on phones.
 - **Since 2026-11-24 (sky redesign):** each project is a classic '80s computer window (pinstriped title bar, hard ink outline, flat offset shadow), and the panel matches. The painted corner bouquets were removed at Kerem's request.
 - **Lightbox & gallery polish (2026-12-11, `specs/2026-12-11-projects-lightbox-and-experience-timeline-design.md`):** panel screenshots and "In action" clips open in a stacked Classic Mac Window lightbox (`MediaLightbox.tsx`, native `<dialog>` with `←`/`→`/swipe/`Esc`), the panel slideshow shows a live caption and thumbnail filmstrip, and cards get a subtle slide-progress hairline + `open ↗` hover nudge.
-- Placeholder media ("Screenshots coming soon") until Kerem adds screenshots. The panel supports images and one self-hosted video.
 - The hero's meadow now fades softly into the cream page at its bottom edge.
 
 **Experience notes:**
@@ -66,6 +73,11 @@ _Last updated: 2026-12-24_
 - **Computer prism (2026-12-10, polished 2026-12-11, `specs/2026-12-10-footer-prism-design.md`):** calm at rest (0 frames/s). Hovering near the computer shows a `crosshair` cursor and a faint CRT sheen + outer casing rim catchlight; pressing and holding anywhere in the sky/grass on desktop — or on the computer itself on phones, keeping vertical scroll free — fires a strike flare surge and sends a soft white light shaft into the computer, wakes the CRT with sharp glass bevel caustics and subtle scanlines, illuminates drifting dust motes inside the light, and fans a shimmering `spectral_zucconi6` rainbow across the sky (Option B · Warm CRT Prism, airy Day blending over shadowed grass). On release the white shaft cuts off briskly while CRT glow and rainbow linger briefly like phosphor afterglow. Keyboard focus + Space/Enter supported; disabled under `prefers-reduced-motion` or without WebGL. Lazy-loaded (~9 KB gzipped, zero new dependencies) in `src/sections/footer/` (`prismLogic.ts`, `prismRenderer.ts`, `LivePrism.tsx`, `PrismLayer.tsx`).
 
 **Lighthouse on mobile, whole page:** 100 in Performance, Accessibility, Best Practices and SEO; CLS 0; about 636 KB with the pond. The LCP (0.8s) is the headline: Chrome doesn't count a full-screen background picture, so watch the hero picture's weight (235 KB on phones) by eye as well.
+
+**Project screenshots (rewritten 2026-12-27):**
+- `npm run art:projects` makes every picture and clip from `reference/projects/{encircled,agritech}/` (private, git-ignored; copy it between machines by hand). It replaced `art:agritech` and `art:encircled`.
+- The panel slideshow (`projects/Slideshow.tsx`) has back and forward buttons, thumbnails and a "1 / 8" counter. It only moves when asked.
+- The notes below are the history of the older pictures.
 
 **Project screenshots (2026-11-25):**
 - A project with two or more screenshots shows them as a slideshow (`projects/Slideshow.tsx`), on the card cover and in the panel.
@@ -126,7 +138,8 @@ All five sections are built. What's left:
 
 **Projects:**
 - Below 1280px on Windows, the open side panel stops 15px short of the right edge (the price of `scrollbar-gutter: stable`, which stops the page jumping). Nearly invisible, since the panel and gutter are both cream.
-- For when media is added: pause any video when the panel closes; use the first *image* (not `media[0]`) as the card cover; derive the cover `sizes` from the project count; show panel images uncropped (`object-contain`); make content entries go through the sorted-variants helper (thumbnails use `variants[0]` without a srcset).
+- Encircled's live site has no lobbies or matches to look at, so a visitor who follows the link sees empty lists. A public sample match there would fix it (Encircled's repo, Kerem's call).
+- Printing at night with "background graphics" turned on gives dark text on the dark sky, on the whole page. The browser's default setting prints fine.
 - The slide-out is only checked in Chromium. Safari and Firefox should now close cleanly (explicit fixed positioning), but check on an iPhone before launch.
 
 **Experience:**

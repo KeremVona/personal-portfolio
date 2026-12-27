@@ -1,6 +1,8 @@
 # Projects Section: Design
 
 > **2026-11-24:** the look (cards, tags, bouquets) is replaced by `2026-11-24-sky-redesign-design.md` §6: classic computer windows, no bouquets. Behaviour (grid, panel, media) still stands.
+>
+> **2026-12-27:** the grid and cards are replaced by `2026-12-27-projects-open-windows-design.md`. The panel stays, with a new order and its own address.
 
 **Date:** 2026-11-21
 **Status:** Agreed in conversation with Kerem. This builds on the foundation spec, `2026-11-20-portfolio-foundation-design.md`, and follows the patterns set by the hero and About specs.

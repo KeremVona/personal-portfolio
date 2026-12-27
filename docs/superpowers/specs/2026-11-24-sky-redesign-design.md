@@ -69,6 +69,8 @@ The meadow tokens (`meadow`, `meadow-deep`, `meadow-tint`, `poppy`, `cornflower`
 
 ## 6. Projects: classic windows
 
+> **2026-12-27:** the card layout is replaced by `2026-12-27-projects-open-windows-design.md`. The window look itself still stands.
+
 - **The corner bouquets go**: the images, `useCornerBouquets`, `sinkBy` and its tests, `art.ts`'s bouquet exports, `npm run art:projects` with its script, and the committed bouquet WebPs. The section's large bottom padding for them goes too.
 - **Each card is an '80s computer window:**
   - **Title bar:**
